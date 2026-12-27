@@ -1,0 +1,29 @@
+{
+  "display": {
+    "homePage":"desk", "language":"zh", "theme":"amoled", "accent":"#ffad62",
+    "appearance":{"style":"borderless","gap":0,"pagePadding":12,"padding":0},
+    "fontStyle":"system", "noShadows":true, "widgetFill":0,
+    "showSeconds":false, "hour12":false, "orientation":"auto", "idleReturnSec":30,
+    "switchCountdownSec":0, "touchGraceSec":10, "minDwellSec":5,
+    "rotationEnabled":false, "pageBar":"dots", "ringPages":false, "vibrate":false,
+    "notifyWith":"show", "notifySound":false, "notifySpeak":false, "finishToast":false,
+    "phoneCardEdit":false, "controlsSide":"none", "pixelShift":true, "pixelShiftDistance":2,
+    "idleDimMin":10, "keepAwake":true, "autoBrightness":true,
+    "nightWhenUnreachable":true, "unreachableNightDelayMin":5
+  },
+  "night":{"enabled":true, "start":"23:00", "end":"07:30", "brightness":0.02},
+  "rules":[], "calendars":[], "shortcuts":[],
+  "pages":[
+    {"id":"usage","title":"额度","enabled":true,"upright":true,"widgets":[
+      {"id":"limits","type":"desk-quota","x":0,"y":0,"w":8,"h":6,"upright":{"x":0,"y":0,"w":6,"h":7}},
+      {"id":"tokens","type":"desk-usage","x":8,"y":0,"w":4,"h":6,"upright":{"x":0,"y":7,"w":6,"h":5}}]},
+    {"id":"desk","title":"工作","enabled":true,"upright":true,"widgets":[
+      {"id":"clock","type":"desk-clock","x":0,"y":0,"w":6,"h":6,"upright":{"x":0,"y":0,"w":6,"h":5}},
+      {"id":"today","type":"desk-focus","x":7,"y":0,"w":5,"h":6,"upright":{"x":0,"y":8,"w":6,"h":4}}]},
+    {"id":"pet","title":"通知与桌宠","enabled":true,"upright":true,"widgets":[
+      {"id":"cabin","type":"desk-cabin","x":0,"y":0,"w":12,"h":6,"upright":{"x":0,"y":0,"w":6,"h":12}}]},
+    {"id":"plan","title":"安排","enabled":true,"upright":true,"widgets":[
+      {"id":"next","type":"desk-next","x":0,"y":0,"w":5,"h":6,"upright":{"x":0,"y":0,"w":6,"h":5}},
+      {"id":"week","type":"desk-week","x":5,"y":0,"w":7,"h":6,"upright":{"x":0,"y":5,"w":6,"h":7}}]}
+  ]
+}

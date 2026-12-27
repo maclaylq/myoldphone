@@ -1,0 +1,60 @@
+{
+  "display": {
+    "language": "zh", "theme": "amoled", "accent": "#77CDBB", "fontStyle": "rounded",
+    "appearance": {"style": "borderless", "gap": 8, "pagePadding": 18, "padding": 12},
+    "widgetFill": 0, "noShadows": true, "showSeconds": false, "hour12": false,
+    "orientation": "auto", "homePage": "desk", "idleReturnSec": 30,
+    "switchCountdownSec": 0, "touchGraceSec": 10, "minDwellSec": 5,
+    "rotationEnabled": false, "pageBar": "dots", "ringPages": false,
+    "vibrate": false, "notifyWith": "show", "notifySound": false, "notifySpeak": false,
+    "finishToast": false, "phoneCardEdit": false, "controlsSide": "none",
+    "pixelShift": true, "pixelShiftDistance": 2, "idleDimMin": 10,
+    "keepAwake": true, "autoBrightness": true, "nightWhenUnreachable": true, "unreachableNightDelayMin": 5
+  },
+  "night": {"enabled": true, "start": "23:00", "end": "07:30", "brightness": 0.02},
+  "codexBar": {"providers": ["codex"], "codexLiveQuota": false, "rotate": false},
+  "rules": [], "shortcuts": [], "calendars": [],
+  "pages": [
+    {"id": "usage", "title": "额度", "enabled": true, "upright": true, "widgets": [
+      {"id": "limits", "type": "quotas", "x": 0, "y": 0, "w": 8, "h": 6,
+        "upright": {"x": 0, "y": 0, "w": 6, "h": 8},
+        "options": {"providers": ["codex"], "rotate": false, "sessionDetails": false, "showRemaining": true}},
+      {"id": "volume", "type": "push", "x": 8, "y": 0, "w": 4, "h": 6,
+        "upright": {"x": 0, "y": 8, "w": 6, "h": 4},
+        "appearance": {"fontScale": 115},
+        "options": {"key": "codex-24h", "title": "近 24 小时用量", "style": "big", "initialValue": "—"}}
+    ]},
+    {"id": "desk", "title": "工作", "enabled": true, "upright": true, "widgets": [
+      {"id": "time", "type": "clock", "x": 0, "y": 0, "w": 6, "h": 4,
+        "upright": {"x": 0, "y": 0, "w": 6, "h": 4},
+        "appearance": {"fontScale": 122},
+        "options": {"date": true, "weather": false, "status": false, "align": "center", "blinkColon": false}},
+      {"id": "next", "type": "nextup", "x": 6, "y": 0, "w": 6, "h": 3,
+        "upright": {"x": 0, "y": 4, "w": 6, "h": 3},
+        "appearance": {"fontScale": 155},
+        "options": {"title": "下一项", "calendars": "重要安排"}},
+      {"id": "wechat", "type": "push", "x": 6, "y": 3, "w": 3, "h": 3,
+        "upright": {"x": 0, "y": 7, "w": 3, "h": 3},
+        "appearance": {"fontScale": 140},
+        "options": {"key": "wechat", "title": "微信", "style": "big", "initialValue": "—"}},
+      {"id": "teams", "type": "push", "x": 9, "y": 3, "w": 3, "h": 3,
+        "upright": {"x": 3, "y": 7, "w": 3, "h": 3},
+        "appearance": {"fontScale": 140},
+        "options": {"key": "teams", "title": "Teams", "style": "big", "initialValue": "—"}},
+      {"id": "quota", "type": "quotaring", "x": 0, "y": 4, "w": 6, "h": 2,
+        "upright": {"x": 0, "y": 10, "w": 6, "h": 2},
+        "appearance": {"fontScale": 123},
+        "options": {"provider": "codex", "layout": "bars", "limit": "0", "limit2": "1", "showRemaining": true}}
+    ]},
+    {"id": "plan", "title": "安排", "enabled": true, "upright": true, "widgets": [
+      {"id": "focus", "type": "nextup", "x": 0, "y": 0, "w": 5, "h": 6,
+        "upright": {"x": 0, "y": 0, "w": 6, "h": 4},
+        "appearance": {"fontScale": 125},
+        "options": {"title": "下一项", "calendars": "重要安排"}},
+      {"id": "week", "type": "agenda", "x": 5, "y": 0, "w": 7, "h": 6,
+        "upright": {"x": 0, "y": 4, "w": 6, "h": 8},
+        "appearance": {"fontScale": 126},
+        "options": {"title": "未来七天", "days": 7, "location": false, "showEndTime": false, "showCountdown": true}}
+    ]}
+  ]
+}

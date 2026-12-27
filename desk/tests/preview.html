@@ -1,0 +1,36 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>个人工作屏 · 本机预览</title>
+<style>
+* {box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#121b20;color:#fff2d6;display:grid;place-items:center;font:15px -apple-system,BlinkMacSystemFont,sans-serif}
+main{display:flex;flex-flow:column;align-items:center;gap:24px;padding:24px 0}
+header,nav{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+header{gap:14px}h1{font-size:18px;margin:0;letter-spacing:.04em}span{color:#a1ada8;font-size:13px}
+button{cursor:pointer;border:1px solid #52646a;background:#27373e;border-radius:2px;color:#f2eddc;font:inherit;padding:9px 17px;box-shadow:0 2px #0a1014}
+button:hover{background:#3d5057}button[aria-pressed=true]{background:#ffb76c;color:#142a24}
+iframe{display:block;width:min(92vw,1120px,calc((100vh - 192px)*2.16667));aspect-ratio:13/6;
+border:0;background:#030606;box-shadow:0 0 0 2px #060c0e,0 11px 32px #0006}
+main.tall iframe{aspect-ratio:6/13;width:min(90vw,calc((100vh - 192px)*.461538))}
+@media(max-width:740px){button{font-size:13px;padding:7px 12px}main{max-width:94vw}}
+</style>
+<main><header><h1>个人工作屏</h1><span>离线预览 · 模拟数据与壁纸样图</span></header>
+<iframe src="preview/panel/index.html" title="PhoneBox（手机信息面板）"></iframe>
+<nav aria-label="预览控制">
+<button data-action="usage">额度</button><button data-action="desk">首页</button><button data-action="plan">安排</button>
+<button data-action="rotate">转为竖屏</button><button data-action="notice">模拟提醒</button>
+<button data-action="quiet" aria-pressed="false">无日历</button><button data-action="offline" aria-pressed="false">模拟断线</button></nav>
+</main><script>
+const main=document.querySelector('main'), frame=document.querySelector('iframe');
+document.querySelector('nav').onclick=e=>{
+  const b=e.target,a=b.dataset.action;
+  if(!a)return;
+  if(a==='rotate'){b.textContent=main.classList.toggle('tall')?'转为横屏':'转为竖屏';return;}
+  let cmd=a;
+  if(a==='offline'||a==='quiet'){
+    const active=b.getAttribute('aria-pressed')==='true';
+    b.setAttribute('aria-pressed',String(!active));
+    if(active)cmd=a==='offline'?'online':'full';
+  }
+  frame.contentWindow.postMessage(cmd,'*');
+};
+</script></html>

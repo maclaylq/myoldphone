@@ -1,0 +1,120 @@
+/* 通知页延续工作屏的金属边框与琥珀色刻度。 */
+.ds-cabin {
+  position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);
+  grid-template-rows:minmax(0,1fr);
+}
+.ds-cabin [hidden] {display:none!important}
+.ds-cabin .ds-receiver {
+  position:relative;inset:auto;min-height:0;justify-content:center;
+  padding:4.3vmin 1.8vmin 6.5vmin 6vmin;
+}
+.ds-receiver header,.ds-receiver h2,.ds-channel,.ds-signal {display:flex;align-items:center}
+.ds-receiver header {border-bottom:1px solid #e1dac266;flex:none}
+.ds-receiver button {
+  display:flex;align-items:center;font:inherit;color:var(--fade);
+  cursor:pointer;border:none;padding:0;background:none;touch-action:manipulation;
+}
+.ds-receiver h2 {
+  position:relative;min-height:12vmin;font-size:min(5.5vmin,2.5vw);
+  font-weight:650;letter-spacing:.035em;margin:0;color:var(--amber);
+}
+.ds-receiver header svg {width:1em;height:1em;margin-right:.28em}
+.ds-receiver h2::after {
+  content:"";position:absolute;bottom:-1px;left:0;right:.1em;height:.7vmin;background:currentColor;
+}
+.ds-receiver time {
+  margin-left:auto;font:600 min(5.8vmin,2.56vw)/1 var(--hud);
+  letter-spacing:.02em;color:var(--paper);
+}
+.ds-channels {margin:1vmin 0 1.5vmin}
+.ds-channel {
+  height:13.4vmin;white-space:nowrap;color:var(--paper);
+  font-size:min(5vmin,2.25vw);font-weight:600;
+}
+.ds-channel+.ds-channel {border-top:1px solid #a7c5ba27}
+.ds-channel svg {width:1.35em;height:1.35em;margin-right:.48em;flex:none}
+.ds-channel .ds-code {color:#8de7de}
+.ds-channel .ds-sun {color:#ff9969}
+.ds-channel span,.ds-channel b {
+  margin-left:auto;padding-left:.5em;text-align:right;overflow:hidden;text-overflow:ellipsis;
+}
+.ds-channel span {color:var(--fade);font-size:.84em;font-weight:450}
+.ds-channel b {color:var(--amber);font-weight:650}
+.ds-channel .ds-finished {color:var(--ice)}
+.ds-channel .ds-badge {font:700 1.34em/1 var(--hud)}
+.ds-receiver .ds-actions {
+  flex:none;display:flex;align-items:stretch;min-height:10vmin;
+  font-size:min(3.86vmin,1.83vw);white-space:nowrap;border-block:1px solid #91bbae5c;
+  background:linear-gradient(90deg,#87ccbb14,transparent);
+}
+.ds-receiver .ds-signal {flex:1;min-width:0;padding:0 1.6vmin 0 1vmin;color:var(--ash)}
+.ds-signal span {min-width:0;overflow:hidden;text-overflow:ellipsis;margin-right:.4em}
+.ds-receiver .ds-dress {position:relative;padding:0 .7vmin 0 2vmin;color:var(--amber)}
+.ds-dress::before {content:"";position:absolute;left:0;width:1px;top:20%;bottom:20%;background:#91bbae5c}
+.ds-actions svg {height:1.25em;width:1.25em;margin-right:.46em}
+.ds-signal.live svg {color:var(--ice)}
+.ds-signal i {flex:none;margin-left:auto;width:8vmin;height:3.6vmin;background:#415253;padding:.55vmin}
+.ds-signal i::before {content:"";display:block;background:#9fabae;width:3.2vmin;height:100%}
+.ds-signal[aria-pressed=true] i {background:#395253}
+.ds-signal[aria-pressed=true] i::before {margin-left:auto;background:var(--amber)}
+.ds-signal.live i::before {background:var(--ice)}
+.ds-receiver.dressing>header,.ds-receiver.dressing>.ds-channels,.ds-receiver.dressing>.ds-actions {display:none}
+.ds-skins {display:grid;grid-template-rows:12vmin 1fr 1fr;gap:2.5vmin;height:min(79vmin,100%);min-height:0}
+.pt-heading {display:flex;align-items:center;border-bottom:1px solid #e1dac266;color:var(--paper);font-weight:650}
+.pt-heading button {margin-left:auto;height:100%;padding-inline:2vmin;color:var(--amber);font-size:.87em}
+.pt-modes,.pt-others {display:flex;align-items:stretch;gap:1.5vmin;min-height:0}
+.ds-skins [data-skin] {
+  flex:1;min-width:0;flex-direction:column;justify-content:center;position:relative;
+  color:var(--ash);font-size:min(3.1vmin,1.54vw);white-space:nowrap;
+  border:1px solid #8baab555;background:#88b8cc0e;
+}
+.ds-skins [aria-pressed=true] {color:var(--amber);border-color:currentColor;background:#ffab5d18}
+.ds-skins [aria-pressed=true]::after {
+  content:"✓";position:absolute;right:-1px;top:-1px;padding:0 .28em;
+  background:var(--amber);color:var(--ink);font-weight:800;text-shadow:none;
+}
+.ds-skins .pt-icon {flex:none;display:block;width:97%;height:69%;stroke:none;fill:none;pointer-events:none}
+.ds-skins [data-skin] span {padding-top:.9vmin}
+.ds-skins .pt-others [data-skin] {font-size:min(3.5vmin,1.72vw)}
+.ds-receiver button:active {background:#b0f6ee22}
+.ds-scene {min-height:0;min-width:0;position:relative;padding:2vmin 3vmin 5vmin 0;pointer-events:none}
+.pt-figure {display:block;width:100%;height:100%;overflow:visible}
+.pt-head {transform-origin:231px 220px;transition:transform .08s ease-out}
+.pt-iris {transition:transform .065s ease-out}
+.pt-doze,.ds-scene.napping .pt-blink {display:none}
+.ds-scene.napping .pt-doze {display:block}
+.ds-scene.napping .pt-head {transform:translate(0,7px) rotate(-4deg)!important}
+.pt-callout {opacity:0;transform:translateY(7px) scale(.84);transition:opacity .09s,transform .13s ease-out}
+.pt-callout.shown {opacity:1;transform:none;transition:none}
+.pt-top {transition:transform .05s}
+.pt-top rect {transition:fill .075s}
+.pt-key.down .pt-top {transform:translateY(3px);transition:none}
+.pt-key.down .pt-top rect {fill:#ff9e38;transition:none}
+.pt-key.down .pt-top text {fill:#311c37;font-weight:800}
+.ds-scene.awake .pt-breath {animation:pt-breathe 3.6s ease-in-out infinite}
+.ds-scene.awake .pt-ear {animation:pt-twitch 8s ease-in-out infinite;transform-origin:125px 88px}
+.ds-scene.awake .pt-blink {animation:pt-blink 5.4s linear infinite;transform-origin:231px 163px}
+.ds-scene.awake .pt-flash {animation:pt-twinkle 3.6s ease-in-out infinite}
+.ds-scene.awake .lg-locks {animation:pt-hair 4.5s ease-in-out infinite;transform-origin:112px 123px}
+.ds-scene.awake .lg-tuft {animation:pt-tuft 4.5s ease-in-out infinite;transform-origin:230px 33px}
+@keyframes pt-hair {0%,100% {transform:rotate(-1.2deg)} 50% {transform:rotate(2.5deg)}}
+@keyframes pt-tuft {0%,100% {transform:rotate(-8deg)} 50% {transform:rotate(9deg)}}
+@keyframes pt-breathe {0%,100% {transform:none} 50% {transform:translateY(-4px)}}
+@keyframes pt-twitch {0%,67%,72%,77%,100% {transform:none} 70%,75% {transform:rotate(-9deg)}}
+@keyframes pt-blink {0%,49%,52%,86%,89%,100% {transform:none} 50.5%,87.5% {transform:scaleY(.065)}}
+@keyframes pt-twinkle {0%,100% {opacity:.44} 48% {opacity:.93}}
+@media (orientation:portrait) {
+  .ds-cabin {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+  .ds-cabin .ds-receiver {padding:4vmin 5vmin 0}
+  .ds-receiver h2 {font-size:5.45vmin}
+  .ds-receiver time {font-size:6vmin}
+  .ds-channel {height:min(14.5vmin,6.6vh);font-size:5.15vmin}
+  .ds-receiver .ds-actions {font-size:4.1vmin}
+  .ds-skins [data-skin] {font-size:3.6vmin}
+  .ds-skins .pt-others [data-skin] {font-size:3.9vmin}
+  .ds-scene {padding:0 1vmin 6.5vmin}
+}
+@media (prefers-reduced-motion:reduce) {
+  .ds-scene.awake .pt-breath,.ds-scene.awake .pt-ear,.ds-scene.awake .pt-flash,
+  .ds-scene.awake .lg-tuft,.ds-scene.awake .lg-locks {animation:none}
+}

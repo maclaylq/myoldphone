@@ -1,0 +1,13 @@
+<network-security-config>
+  <base-config cleartextTrafficPermitted="false">
+    <trust-anchors><certificates src="@raw/desk"/></trust-anchors>
+  </base-config>
+  <domain-config cleartextTrafficPermitted="false">
+    <domain>api.qhsou.com</domain>
+    <domain>cdn-hsyq-static.shanhutech.cn</domain>
+    <domain>www.bizhihui.com</domain>
+    <domain>wallhaven.cc</domain>
+    <domain>w.wallhaven.cc</domain>
+    <trust-anchors><certificates src="system"/></trust-anchors>
+  </domain-config>
+</network-security-config>

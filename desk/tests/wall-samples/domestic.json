@@ -1,0 +1,41 @@
+{
+  "errno": 0,
+  "data": [
+    {
+      "category": "风景大片",
+      "tag": "城市夜景,晚霞,地中海",
+      "url": "http://cdn-hsyq-static.shanhutech.cn/bizhi/staticwp/202612/c0d1af217e176db8838a2735ba3c196b--3547149411.jpg",
+      "class_id": "9"
+    },
+    {
+      "category": "萌宠动物",
+      "tag": "野生动物,松鼠",
+      "url": "http://cdn-hsyq-static.shanhutech.cn/bizhi/staticwp/202610/acfb17aae65049c8064d586be7f7d478--527938545.jpg",
+      "class_id": "14"
+    },
+    {
+      "category": "汽车天下",
+      "tag": "尼桑,GT,跑车",
+      "url": "http://cdn-hsyq-static.shanhutech.cn/bizhi/staticwp/202611/386c786c43a23fdfd3b1226a8e6f53b0--1461788142.jpg",
+      "class_id": "12"
+    },
+    {
+      "category": "炫酷时尚",
+      "tag": "星球,卫星,宇宙,太空",
+      "url": "http://cdn-hsyq-static.shanhutech.cn/bizhi/staticwp/202607/0ec37cd14a1af2f31151c62c1df37f72--417220572.jpg",
+      "class_id": "10"
+    },
+    {
+      "category": "动漫卡通",
+      "tag": "自行车,深夜",
+      "url": "http://cdn-hsyq-static.shanhutech.cn/bizhi/staticwp/202611/80ae6194ffd766544e1f1117806db2f1--569506586.jpg",
+      "class_id": "26"
+    },
+    {
+      "category": "小清新",
+      "tag": "蘑菇",
+      "url": "http://cdn-hsyq-static.shanhutech.cn/bizhi/staticwp/202611/3dde5ed91a9be5c8a3ff988f3b356ea8--1552574494.jpg",
+      "class_id": "15"
+    }
+  ]
+}
