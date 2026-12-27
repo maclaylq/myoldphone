@@ -16,6 +16,8 @@ import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import javax.net.ssl.HttpsURLConnection;
 import org.json.JSONObject;
 
@@ -32,6 +34,12 @@ public final class Desk extends Activity implements SensorEventListener {
     private static final String TAG = "PhoneBoxDesk";
     private static final int PICK_WALLS = 94;
     private ValueCallback<Uri[]> fileResult;
+    private static final ExecutorService FILES = Executors.newSingleThreadExecutor();
+    private PanelCache cache;
+    private volatile PanelCache.Page page;
+    private PanelCache.Page active, pending;
+    private String offered, rejected;
+    private boolean loading, downloading;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -74,7 +82,71 @@ public final class Desk extends Activity implements SensorEventListener {
         });
         setContentView(web);
         applyIntent(getIntent());
-        web.loadUrl("https://"+ASSET+"/panel/index.html");
+        cache = new PanelCache(getFilesDir(),prefs);
+        FILES.execute(() -> {
+            PanelCache.Page saved = cache.restore();
+            runOnUiThread(() -> {
+                if (isDestroyed() || isFinishing()) return;
+                active = saved;
+                showPage(saved);
+            });
+        });
+    }
+
+    private void showPage(PanelCache.Page next) {
+        web.removeCallbacks(bootTimeout);
+        motionWorker = null;
+        page = next;
+        pending = null;
+        loading = next!=null;
+        String path = next==null ? "/waiting.html" : next.prefix+"index.html";
+        web.loadUrl("https://"+ASSET+path);
+        if (loading && foreground) web.postDelayed(bootTimeout,30000);
+    }
+
+    private final Runnable bootTimeout = () -> {
+        if (!foreground || !loading) return;
+        rejected = page.version;
+        Log.w(TAG,"面板未能启动，回退 "+rejected.substring(0,12));
+        if (page==active) active = null;
+        showPage(active);
+    };
+
+    private void checkPanel(String host, String key, String version) {
+        offered = version;
+        if (!foreground || loading || downloading || version==null || !version.matches("[0-9a-f]{64}") ||
+                version.equals(rejected) || (page!=null && version.equals(page.version))) return;
+        if (pending!=null && version.equals(pending.version)) {
+            applyPending();
+            return;
+        }
+        downloading = true;
+        FILES.execute(() -> {
+            try {
+                PanelCache.Page next = cache.load(version,path -> connection(host,path,key));
+                runOnUiThread(() -> {
+                    downloading = false;
+                    pending = next;
+                    applyPending();
+                });
+            } catch (IOException | org.json.JSONException e) {
+                Log.w(TAG,"面板同步暂未完成 "+e.getClass().getSimpleName());
+                runOnUiThread(() -> downloading = false);
+            }
+        });
+    }
+
+    private void applyPending() {
+        PanelCache.Page next = pending;
+        if (!foreground || loading || fileResult!=null || !next.version.equals(offered)) return;
+        if (page==null) {
+            showPage(next);
+            return;
+        }
+        web.evaluateJavascript("window.deskCanReload && window.deskCanReload()", result -> {
+            if ("true".equals(result) && foreground && pending==next && fileResult==null &&
+                    next.version.equals(offered)) showPage(next);
+        });
     }
 
     @Override protected void onActivityResult(int request,int result,Intent data) {
@@ -123,12 +195,14 @@ public final class Desk extends Activity implements SensorEventListener {
         super.onResume();
         foreground = true;
         web.onResume();
+        if (loading) web.postDelayed(bootTimeout,30000);
         web.evaluateJavascript("if(window.onAppPause)window.onAppPause(false); window.dispatchEvent(new Event('desk-resume'))",null);
         Sensor light = sensors.getDefaultSensor(Sensor.TYPE_LIGHT);
         if (light!=null) sensors.registerListener(this,light,SensorManager.SENSOR_DELAY_NORMAL);
     }
     @Override protected void onPause() {
         foreground = false;
+        web.removeCallbacks(bootTimeout);
         motionWorker = null;
         sensors.unregisterListener(this);
         web.evaluateJavascript("if(window.onAppPause)window.onAppPause(true); window.dispatchEvent(new Event('desk-pause'))", null);
@@ -149,6 +223,17 @@ public final class Desk extends Activity implements SensorEventListener {
         web.evaluateJavascript("if(window.onAndroidSensor)window.onAndroidSensor('light',"+e.values[0]+")",null);
     }
     public final class Display {
+        @JavascriptInterface public void panelReady(String path) {
+            runOnUiThread(() -> {
+                if (isDestroyed() || !loading || !(page.prefix+"index.html").equals(path)) return;
+                web.removeCallbacks(bootTimeout);
+                loading = false;
+                PanelCache.Page ready = page;
+                if (ready!=active) FILES.execute(() -> cache.confirm(ready));
+                active = ready;
+                Log.i(TAG,"面板已启动 "+ready.version.substring(0,12));
+            });
+        }
         @JavascriptInterface public void openHaoWallpaper() {
             runOnUiThread(()->{
                 if (!foreground) return;
@@ -180,7 +265,7 @@ public final class Desk extends Activity implements SensorEventListener {
         }
     }
 
-    private static byte[] read(HttpsURLConnection c, int limit) throws IOException {
+    static byte[] read(HttpsURLConnection c, int limit) throws IOException {
         if (c.getResponseCode()!=200 || c.getContentLengthLong()>limit) throw new IOException();
         try (InputStream in = c.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             byte[] buf = new byte[8192];
@@ -227,7 +312,7 @@ public final class Desk extends Activity implements SensorEventListener {
         } else return error(403);
         HttpsURLConnection c = (HttpsURLConnection)url.openConnection();
         c.setInstanceFollowRedirects(false);
-        c.setRequestProperty("User-Agent","DeskPanel/0.7 (Android)");
+        c.setRequestProperty("User-Agent","DeskPanel/0.8 (Android)");
         c.setUseCaches(false);
         c.setConnectTimeout(4000);
         c.setReadTimeout(8500);
@@ -258,7 +343,12 @@ public final class Desk extends Activity implements SensorEventListener {
     private String get(String host, String path, String key) throws IOException {
         HttpsURLConnection c = connection(host,path,key);
         try {
-            return new String(read(c,65536),StandardCharsets.UTF_8);
+            byte[] data = read(c,65536);
+            if (path.equals("/snapshot")) {
+                String version = c.getHeaderField("X-Desk-Panel");
+                runOnUiThread(() -> checkPanel(host,key,version));
+            }
+            return new String(data,StandardCharsets.UTF_8);
         } finally { c.disconnect(); }
     }
 
@@ -357,12 +447,19 @@ public final class Desk extends Activity implements SensorEventListener {
                     return error(503);
                 }
             }
-            if (!path.startsWith("/panel/")) return error(403);
+            if (path.equals("/waiting.html")) {
+                try { return response(200,"text/html",getAssets().open("waiting.html")); }
+                catch (IOException e) { return error(404); }
+            }
+            PanelCache.Page current = page;
+            if (current==null || !path.startsWith(current.prefix)) return error(403);
             String mime = path.endsWith(".js")?"text/javascript":path.endsWith(".css")?"text/css":
                 path.endsWith(".html")?"text/html":path.endsWith(".ttf")?"font/ttf":
                 path.endsWith(".svg")?"image/svg+xml":path.endsWith(".jpg")?"image/jpeg":
-                path.endsWith(".png")?"image/png":"application/octet-stream";
-            try { return response(200,mime,getAssets().open(path.substring(1))); }
+                path.endsWith(".png")?"image/png":path.endsWith(".webp")?"image/webp":
+                path.endsWith(".json")?"application/json":path.endsWith(".webmanifest")?
+                "application/manifest+json":"application/octet-stream";
+            try { return response(200,mime,current.open(path)); }
             catch (IOException e) { return error(404); }
         }
     }

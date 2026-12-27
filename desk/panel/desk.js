@@ -4,6 +4,15 @@ import { clockFace } from './instrument.js';
 import { createPet } from './pet.js';
 import './wallpaper.js';
 
+// 工作屏组件和上游布局都已挂载，原生层才把此版本设为下次启动入口。
+document.addEventListener('DOMContentLoaded',()=>{
+  const pager=document.getElementById('pager');
+  // 上游会捕获单个组件的初始化错误，布局建好时也可能只剩错误提示。
+  if (!window.__pbUp || !pager?.querySelector('.ds') || pager.querySelector('.w > .empty')) return;
+  if (document.querySelector('link[href="desk.css"]')?.sheet)
+    window.Android?.panelReady?.(location.pathname);
+},{once:true});
+
 const pad = n=>String(n).padStart(2,'0');
 const hm = ms=>{const d = new Date(ms);return pad(d.getHours())+':'+pad(d.getMinutes());};
 const md = d=>(d.getMonth()+1)+'月'+d.getDate()+'日';

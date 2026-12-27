@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>工作屏</title>
+<style>
+  body{margin:0;height:100vh;background:#000;display:grid;place-content:center;text-align:center;
+       font:14px system-ui,sans-serif;color:#aaa}
+  time{font:500 min(27vw,32vh) monospace;color:#ffad62}
+  p{margin:1.5em 0 0}
+</style>
+<time></time>
+<p role="status">正在连接 Mac…</p>
+<script>
+  const clock=document.querySelector('time'), statusLine=document.querySelector('p');
+  function tick(){clock.textContent=new Date().toTimeString().slice(0,5);}
+  let busy=false;
+  async function connect(){
+    if(busy || document.hidden) return;
+    busy=true;
+    try {
+      const r=await fetch('/snapshot',{cache:'no-store',headers:{'X-PhoneBox-Panel':'1'}});
+      if(!r.ok) throw new Error();
+      const data=await r.json();
+      if(data.locked) {
+        localStorage.removeItem('desk-v1');
+        statusLine.textContent='';
+      } else statusLine.textContent='正在同步工作屏…';
+    } catch (_) {
+      statusLine.textContent='等待 Mac 连接 · 请启动工作屏服务';
+    } finally {busy=false;}
+  }
+  tick(); connect();
+  setInterval(tick,1000);
+  setInterval(connect,6000);
+  document.addEventListener('visibilitychange',connect);
+</script>
+</html>

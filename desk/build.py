@@ -1,5 +1,4 @@
 """使用已有 Android 工具打包个人测试版，不执行上游安装器。"""
-import json
 import os
 import secrets
 import shutil
@@ -7,8 +6,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 from host import HERE, PRIVATE, prepare
+from webfiles import UP, content, inputs
 
-UP = HERE.parent/"phonebox"
 OUT = HERE/"out"
 APK = OUT/"desk.apk"
 ANDROID = HERE/"android"
@@ -17,26 +16,29 @@ TOOLS = SDK/"build-tools/35.0.0"
 JAR = SDK/"platforms/android-35/android.jar"
 
 
-def assets(folder):
-    source = UP/"android/app/src/main/assets/www"
-    target = folder/"panel"
-    shutil.copytree(source, target)
-    for name in ("desk.js","feed.js","desk.css","instrument.js","wallpaper.js","photos.js",
-                 "pet.js","pilot.js","legion.js","fluent.js","pet.css"):
-        shutil.copyfile(HERE/"panel"/name,target/name)
-    shutil.copytree(HERE/"panel/media",target/"desk-media")
+def notices(folder):
+    folder.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(UP/"LICENSE",folder/"PhoneBox-LICENSE.txt")
     shutil.copyfile(UP/"agent/PhoneBox.Agent/THIRD-PARTY-NOTICES.txt",folder/"THIRD-PARTY-NOTICES.txt")
-    layout = json.loads((HERE/"panel/layout.json").read_text())
-    script = '<script type="module" src="main.js"></script>'
-    index = target/"index.html"
-    s = index.read_text()
-    if s.count(script)!=1:
-        raise RuntimeError("上游面板入口变更，需先复核")
-    (target/"layout.js").write_text("window.deskLayout="+json.dumps(layout)+";\n")
-    index.write_text(s.replace(script, '<link rel="stylesheet" href="desk.css">\n'
-            '<link rel="stylesheet" href="pet.css">\n'
-            '<script src="layout.js"></script>\n<script type="module" src="desk.js"></script>\n'+script))
+
+
+def assets(folder):
+    """保留离线预览的导出入口。"""
+    notices(folder)
+    for name, path in inputs():
+        target = folder/"panel"/name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(content(name, path))
+
+
+def shell_assets(folder):
+    notices(folder)
+    shutil.copyfile(ANDROID/"waiting.html",folder/"waiting.html")
+    for name, path in inputs():
+        if path.suffix in {".txt", ".md"}:
+            target = folder/name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path,target)
 
 
 def build():
@@ -45,7 +47,7 @@ def build():
         base = Path(tmp)
         def run(*args, **kw):
             subprocess.run([str(arg) for arg in args],cwd=base,check=True,**kw)
-        assets(base/"assets")
+        shell_assets(base/"assets")
         for part in ("raw","xml","drawable"):
             (base/"res"/part).mkdir(parents=True)
         shutil.copyfile(PRIVATE/"cert.pem",base/"res/raw/desk.pem")
@@ -53,7 +55,8 @@ def build():
         shutil.copyfile(ANDROID/"icon.xml",base/"res/drawable/icon.xml")
         run(TOOLS/"aapt","package","-f","-M",ANDROID/"AndroidManifest.xml","-S","res","-A","assets",
             "-I",JAR,"-F","unsigned.apk")
-        run("javac","--release","8","-encoding","UTF-8","-classpath",JAR,"-d",".",ANDROID/"Desk.java")
+        run("javac","--release","8","-encoding","UTF-8","-classpath",JAR,"-d",".",
+            ANDROID/"Desk.java",ANDROID/"PanelCache.java")
         run(TOOLS/"d8","--lib",JAR,"--min-api","26","--output",".",*base.rglob("*.class"))
         run(TOOLS/"aapt","add","unsigned.apk","classes.dex")
         run(TOOLS/"zipalign","-f","4","unsigned.apk","aligned.apk")

@@ -487,6 +487,9 @@ document.addEventListener('keydown',e=>{
   e.stopPropagation();
 },true);
 window.deskCloseWallpaper=()=>{ if (sheet.hidden) return false;close();return true; };
+window.deskCanReload=()=>!document.hidden && !importing && sheet.hidden &&
+  !document.body.classList.contains('desk-locked') &&
+  !document.querySelector('.ds-skins:not([hidden]),#overview:not([hidden]),#pSheet:not([hidden])');
 
 async function start() {
   library=await openPhotos().catch(()=>null);

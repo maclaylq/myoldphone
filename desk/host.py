@@ -11,6 +11,7 @@ import struct
 import threading
 import time
 import motion
+from webfiles import Publisher
 
 HERE = Path(__file__).resolve().parent
 PRIVATE = HERE / ".private"
@@ -67,6 +68,7 @@ class Feed:
         self.sources, self.token, self.lan = sources, token, lan
         self.lock = threading.Lock()
         self.viewers = threading.BoundedSemaphore(2)
+        self.panel = Publisher()
         self.nonce, self.deadline = "", 0
         self.last, self.data = 0, None
         self.requests = {"usb":0, "wifi":0}
@@ -137,17 +139,37 @@ class Handler(BaseHTTPRequestHandler):
         header = self.headers.get("Authorization","")
         if self.path == "/motion":
             return self.stream_motion(header)
-        data = self.server.feed.read(self.server.route,self.path,header)
+        feed = self.server.feed
+        if self.path.startswith("/panel/"):
+            if not feed.authorized(header):
+                return self.send_error(403)
+            try:
+                mime, body = feed.panel.fetch(self.path)
+            except (OSError, ValueError):
+                return self.send_error(409)
+            return self.reply(mime, body)
+        data = feed.read(self.server.route,self.path,header)
         if data is None:
             self.send_error(403)
             return
+        version = feed.panel.latest() if self.path == "/snapshot" and not data.get("locked") else None
         body = json.dumps(data, separators=(",",":"),allow_nan=False).encode()
+        self.reply("application/json", body, version)
+
+    def reply(self, mime, body, version=None):
         self.send_response(200)
-        self.send_header("Content-Type","application/json")
+        self.send_header("Content-Type", mime)
+        if version:
+            self.send_header("X-Desk-Panel", version)
         self.send_header("Cache-Control","no-store")
         self.send_header("Content-Length",str(len(body)))
         self.end_headers()
-        self.wfile.write(body)
+        if mime == "application/zip":
+            self.connection.settimeout(15)
+        try:
+            self.wfile.write(body)
+        except OSError:
+            pass  # 手机切网或退出，后续请求可继续使用已校验文件。
 
 
 class Server(ThreadingHTTPServer):
