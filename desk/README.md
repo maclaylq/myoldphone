@@ -1,6 +1,6 @@
 # 个人工作屏测试版
 
-2026 年 12 月 27 日。基于 PhoneBox（手机信息面板）v0.13.3，锁定上游提交 `00c0459f`。上游目录保留原状。个人配置、数据源、测试用安卓外壳都放在本目录。
+2026 年 12 月 27 日。基于 PhoneBox（手机信息面板）v0.13.3，锁定上游提交 `00c0459f`。首次构建请先按[项目首页](../README.md#获取源码)获取上游目录。本页的命令从项目根目录执行，示例中的 `/usr/local/bin/python3` 可替换为已安装所需依赖的 Python（编程语言）3.11 解释器路径。
 
 ## 0.9.1 视窗系统无线演示版
 
@@ -61,19 +61,15 @@ Mac（苹果电脑）提供工作数据和网页资源，手机负责渲染、�
 
 ## Mac 局域网网页
 
-双击 Mac 上的 `启动工作屏.command` 后，Mac、Windows（视窗系统）、iPhone（苹果手机）等同一网段的设备都可以用浏览器打开启动窗口打印的局域网地址，例如 http://192.168.31.168:18766/ 。无需逐台配置或登录。地址以本次启动为准，Mac 也可以打开 http://127.0.0.1:18766/ 。
+首次完成[有线配对](#mac-配对与运行)后，双击 Mac 上的 `启动工作屏.command`。同一网段的电脑和手机都可以用浏览器打开启动窗口打印的局域网地址，无需逐台配置或登录。Mac 本机也可以打开 http://127.0.0.1:18766/ 。
 
 浏览器与安卓工作屏共用四页面板、工作摘要和桌宠动作。可用滑动、方向键、滚轮或底部圆点切页。打开「通知与桌宠」页即可看到 Mac 的键鼠联动。各端独立切页、选择形象和保存壁纸。网页仅使用内置壁纸和本地导入，安卓应用保留在线图库。保存面板文件后，浏览器会在下次检查到新版本时自动刷新。
 
 网页使用 HTTP（超文本传输协议）明文传输。同网段能打开网页的人都能看到工作摘要和实时键帽。各屏的暂停开关只对当前屏生效。要停止全部共享，在 Mac 启动窗口按 Ctrl+C。
 
-## 先看效果
+## 本地预览与界面说明
 
-双击以下文件，用 Chrome（浏览器）打开。预览使用相对时间、示例日程、模拟角标和模拟额度。可转屏、切页，模拟断线、提醒或关闭日历。旧版预览只包含三页，四页布局以手机端为准。请将同级的 `preview` 目录和预览文件放在一起。
-
-/Users/malin/vscode/myoldphone/desk/out/预览.html
-
-![横屏首页模拟效果](out/shots/wide-desk.png)
+仓库不包含 `desk/out/` 下的本地预览、运行记录和真机截图。已有预览时，用 Chrome（浏览器）打开 `desk/out/预览.html` 并保留同级的 `preview` 目录。预览使用示例日程、模拟角标和模拟额度。旧版三页预览与当前[四页布局](panel/layout.json)有差异。
 
 ### 0.7 每日壁纸与分类
 
@@ -85,11 +81,7 @@ Mac（苹果电脑）提供工作数据和网页资源，手机负责渲染、�
 - 使用 [哲风壁纸](https://haowallpaper.com/) 时，点「导入 → 哲风官网」，按[网站协议](https://haowallpaper.com/commentView)下载可用作品，回到应用点「导入图片或视频」多选。不会自动采集哲风站点。可直接导入其他本机图片或视频。选中导入作品后，仅在导入库内轮换，至少两份才能换图。视频静音循环，打开图库、进入夜间、工作屏锁定或应用切到后台时暂停。
 - 导入库和在线缓存独立。支持 JPEG、PNG、WebP（图片格式）及设备能解码的 MP4、WebM（视频容器）。图片上限 16 MiB（以 1024 为基数的兆字节），视频上限 64 MiB，共 30 份、256 MiB。系统文件选择器只授权选中的文件。导入后保留应用内副本，「管理」中点两次移除副本，手机原文件不受影响。卸载会清除应用内图库。
 
-![最近使用和分类选择](out/shots/recent-wide.png)
-
 ### 机框和内置壁纸
-
-![更换壁纸](out/shots/walls-wide.png)
 
 机框和琥珀色七段时钟按昭和后期科幻动画的机械仪表风格绘制。四张太空画作取自维基共享资源的 NASA（美国国家航空航天局）档案。首次加载时用 Rick Guidice 1976 年的《太空作业》作备用图。0.2 版由 Simon Schneegans 发布的 AI（人工智能）生成舱门图保留在「旧版舱门」，采用 CC BY 4.0（知识共享署名 4.0 国际许可）。[作品来源、许可及字体署名](panel/media/CREDITS.md)随安装包和预览提供。
 
@@ -97,14 +89,7 @@ Mac（苹果电脑）提供工作数据和网页资源，手机负责渲染、�
 
 模拟测试覆盖 780 × 360、792 × 360、640 × 360 及其竖屏方向，各测试六张在线样图和六种内置背景。同时显示长标题、两组 100% 额度和两个 99+ 角标，检查主要区块边界。脚本隐去文字后，每隔两个像素采样合成底图，估算时钟、日期、额度摘要、消息角标和主要信息区的对比度。记录见 `out/contrast.json`。测试不含真实面板反光、系统调光和其他控件。
 
-| 竖屏首页 | 竖屏额度 | 竖屏安排 |
-| --- | --- | --- |
-| ![首页](out/shots/tall-desk.png) | ![额度](out/shots/tall-usage.png) | ![安排](out/shots/tall-plan.png) |
-
-| 额度页 | 安排页 |
-| --- | --- |
-| ![额度](out/shots/wide-usage.png) | ![日程](out/shots/wide-plan.png) |
-| ![仅有周额度](out/shots/weekly-only.png) | ![无日历权限时的月历](out/shots/month.png) |
+### 翻页、桌宠与工作摘要
 
 - 默认打开工作页，右滑看额度，左滑看通知与桌宠，再左滑进入安排页。无人操作时按工作（120 秒）→ 通知与桌宠（45 秒）→ 安排（30 秒）→ 额度（30 秒）循环。手动翻到其他页后，空闲 30 秒回到工作页并恢复轮播。点底部暂停键可固定当前页，再点一次或手动翻页解除固定。可在 `panel/layout.json` 调整首页、回退时间、轮播及夜间时段，手机同步后生效。
 - 切页时顶部四格指示灯与底部页签同步，上下边框沿翻页方向扫过半秒琥珀色光。静态壁纸持续小幅平移，同时在 102% 至 104% 之间缓慢缩放。切页和固定页面都不会中断运镜。视频壁纸保持原有播放效果。文字和机框沿用两像素微移。打开壁纸库或桌宠形象选择区、进入夜间模式、电脑锁屏或应用切到后台时，轮播和壁纸运动一起暂停。
@@ -138,7 +123,7 @@ HLK-AL00（测试机）已安装工作屏 0.1，通过 USB（有线连接）配�
 | 冷启动与显示 | 结束并重开工作屏后配对保留，直接显示中页。系统显示常亮窗口归属工作屏，亮度覆盖值曾为 61 和 114。未做光照标定、连续高温和长时常亮测试 |
 | Mac 性能 | 无线连接实测 120 秒，含翻页、转屏和暂停。数据进程平均占单核 0.167%，驻留内存采样峰值 99.3 MiB（以 1024 为基数的兆字节），结束时 68.8 MiB。每 6 秒采样一次，未计算调试工具与截屏进程。详见 `out/phone-perf.json` |
 
-真机原图仅存放在本地的 `out/phone`，包含个人额度和词元汇总。下文演示图片均为模拟数据。
+真机原图仅存放在本地的 `out/phone`，包含个人额度和词元汇总。
 
 ## 已核验的范围
 
@@ -165,20 +150,18 @@ HLK-AL00（测试机）已安装工作屏 0.1，通过 USB（有线连接）配�
 
 使用现有 Android SDK（安卓开发工具包）35、JDK（Java 开发工具包）17、Python 3.11、PyObjC（苹果系统接口桥）、cryptography（证书工具）。不安装登录项或后台服务。开发测试包是 `local.malin.phonebox.desk`，桌面名称为“工作屏”，最低安卓 8。安装只选择当前唯一的有线安卓设备。手机端若要求确认普通应用安装，需由机主操作。
 
-已配对的设备日常使用时，在同一网络地址下双击以下启动文件并打开手机上的工作屏。在启动窗口按 Ctrl+C 停止 Mac 前台进程。无需开机自启。换终端运行后，若无现成的辅助功能权限，程序坞角标会显示横线。
-
-/Users/malin/vscode/myoldphone/desk/启动工作屏.command
+已配对的设备日常使用时，在同一网络地址下双击 `desk/启动工作屏.command` 并打开手机上的工作屏。在启动窗口按 Ctrl+C 停止 Mac 前台进程。无需开机自启。换终端运行后，若无现成的辅助功能权限，程序坞角标会显示横线。
 
 首次连线安装并启用无线时使用以下命令。它重新构建安装包，经 ADB（安卓调试桥）建立回环转发，以一次性配对码完成配对。Mac 在本机回环和 `en0` 当前局域网地址上监听两个端口。安卓应用通过 `18765` 加密连接，浏览器使用 `18766`。手机优先无线，失败回退有线。省略 `--wifi` 可只监听本机回环。
 
 ```sh
-/usr/local/bin/python3 -B /Users/malin/vscode/myoldphone/desk/run.py --install --wifi
+/usr/local/bin/python3 -B desk/run.py --install --wifi
 ```
 
 同一网络地址下，再次启动已配对的无线工作屏使用以下命令。
 
 ```sh
-/usr/local/bin/python3 -B /Users/malin/vscode/myoldphone/desk/run.py --wifi
+/usr/local/bin/python3 -B desk/run.py --wifi
 ```
 
 更换手机、局域网地址变化、证书更新或有线转发随拔线消失时，重新连线执行安装配对。当前只面向一位用户及其可信设备。两台测试设备会共用本机访问凭据，停止使用时从旧手机卸载工作屏。保留本机私有目录 `.private`，其中有安卓签名材料、服务证书及配对凭据，禁止上传或交付给其他人。单独拷贝安装包不能完成配对。
@@ -196,11 +179,11 @@ HLK-AL00（测试机）已安装工作屏 0.1，通过 USB（有线连接）配�
 以下命令覆盖离线单元测试、网页回归、壁纸轮换、模拟预览生成和最终预览复核。网页测试使用本机 Playwright（浏览器测试工具）与 Chrome。壁纸测试使用 FFmpeg（多媒体工具）生成无音轨测试片，用模拟时钟验证跨日。预览生成使用已有的 esbuild（网页打包工具），可用 `ESBUILD` 环境变量指定位置。前台性能短测需要本机 18765 端口空闲。
 
 ```sh
-/usr/local/bin/python3 -B /Users/malin/vscode/myoldphone/desk/tests/check.py
-/usr/local/bin/python3 -B /Users/malin/vscode/myoldphone/desk/tests/panel.py
-/usr/local/bin/python3 -B /Users/malin/vscode/myoldphone/desk/tests/wallpaper.py
-/usr/local/bin/python3 -B /Users/malin/vscode/myoldphone/desk/tests/preview.py
-/usr/local/bin/python3 -B /Users/malin/vscode/myoldphone/desk/tests/verify_preview.py
-/usr/local/bin/python3 -B /Users/malin/vscode/myoldphone/desk/tests/contrast.py
-/usr/local/bin/python3 -B /Users/malin/vscode/myoldphone/desk/tests/perf.py
+/usr/local/bin/python3 -B desk/tests/check.py
+/usr/local/bin/python3 -B desk/tests/panel.py
+/usr/local/bin/python3 -B desk/tests/wallpaper.py
+/usr/local/bin/python3 -B desk/tests/preview.py
+/usr/local/bin/python3 -B desk/tests/verify_preview.py
+/usr/local/bin/python3 -B desk/tests/contrast.py
+/usr/local/bin/python3 -B desk/tests/perf.py
 ```
