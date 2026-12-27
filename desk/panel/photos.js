@@ -159,15 +159,25 @@ export async function importPhoto(file,personal) {
   const video=/^video\/(mp4|webm)$/.test(file.type);
   if (!file.size || file.size>(video?64:16)*1024*1024) throw new Error('文件大小超限');
   const bytes=await file.arrayBuffer();
-  const digest=await crypto.subtle.digest('SHA-256',bytes);
+  // 局域网 HTTP 页面可能没有 subtle，改用本地编号并比较实际保存的副本。
+  const digest=crypto.subtle ? await crypto.subtle.digest('SHA-256',bytes) : crypto.getRandomValues(new Uint8Array(32));
   const id='hao-'+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
   const exists=personal.find(p=>p.id===id);
   if (exists) return exists;
-  if (personal.length>=30) throw new Error('导入库已满');
   const label=file.name.replace(/\.[^.]+$/,'').slice(0,48)||'我的壁纸';
   const item={id,local:true,video,label,credit:video?'动态壁纸':'导入图片',title:label,used:0};
   const blob=new Blob([bytes],{type:file.type});
   const photo=video ? {...item,blob,thumb:await videoFrame(blob)} : await preparePhoto(item,blob);
+  if (!crypto.subtle) {
+    let data;
+    for (const prior of personal) {
+      if (prior.blob.size!==photo.blob.size || prior.blob.type!==photo.blob.type) continue;
+      if (!data) data=new Uint8Array(video ? bytes : await photo.blob.arrayBuffer());
+      const saved=new Uint8Array(await prior.blob.arrayBuffer());
+      if (data.every((byte,i)=>byte===saved[i])) return prior;
+    }
+  }
+  if (personal.length>=30) throw new Error('导入库已满');
   if (personal.reduce((total,p)=>total+p.blob.size,photo.blob.size)>256*1024*1024)
     throw new Error('导入库空间不足');
   return photo;

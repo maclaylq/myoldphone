@@ -230,7 +230,7 @@ export function createPet(scene,receiver,pageId) {
       !panel.idle() && !panel.nightOn && !current.locked && !scene.hidden &&
       !overlays.some(el=>!el.hidden);
     scene.classList.toggle('awake',Boolean(shown));
-    const want=Boolean(shown && !paused && connected && window.Android?.watchPet);
+    const want=Boolean(shown && picker.hidden && !paused && connected && window.Android?.watchPet);
     if (want!==watching) {
       watching=want;
       if (want) window.deskPose=receive;
@@ -252,6 +252,7 @@ export function createPet(scene,receiver,pageId) {
   });
   const observer=new MutationObserver(sync);
   observer.observe(document.body,{attributes:true,attributeFilter:['class']});
+  observer.observe(picker,{attributes:true,attributeFilter:['hidden']});
   overlays.forEach(el=>observer.observe(el,{attributes:true,attributeFilter:['hidden']}));
   const events=['desk-pause','desk-resume','desk-connection'];
   events.forEach(name=>window.addEventListener(name,sync));

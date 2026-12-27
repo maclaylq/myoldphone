@@ -1,5 +1,6 @@
-"""仅在已配对手机显示桌宠时采样姿势。只读面板上这些键的按下状态。"""
+"""仅在工作屏显示桌宠时采样。手机和浏览器共享当前画面，不保存动作历史。"""
 import ctypes
+import threading
 import time
 
 
@@ -12,6 +13,55 @@ CAPS = (
     49, 36, 51, 48, 123, 125, 126, 124,      # 空格、回车、退格、制表、左下上右
 )
 LOCKED, SECURE = -1, -2
+
+
+class Poses:
+    def __init__(self, sources):
+        self.sources = sources
+        self.changed = threading.Condition()
+        self.viewers = self.revision = 0
+        self.worker = self.latest = None
+
+    def _publish(self):
+        worker = threading.current_thread()
+        try:
+            for pose in frames(self.sources):
+                with self.changed:
+                    if self.worker is not worker:
+                        return
+                    self.latest = pose
+                    self.revision += 1
+                    self.changed.notify_all()
+        finally:
+            with self.changed:
+                if self.worker is worker:
+                    self.worker = None
+                    self.changed.notify_all()
+
+    def watch(self):
+        with self.changed:
+            self.viewers += 1
+            if self.worker is None:
+                self.latest = None
+                self.worker = threading.Thread(target=self._publish,daemon=True)
+                self.worker.start()
+            seen = self.revision if self.latest is None else -1
+        try:
+            while True:
+                with self.changed:
+                    self.changed.wait_for(lambda: self.revision!=seen or self.worker is None)
+                    if self.revision == seen or self.latest is None:
+                        return
+                    seen, pose = self.revision, self.latest
+                # 慢设备直接跟上最新姿势，不积压帧，也不阻塞其他设备。
+                yield pose
+                if pose[0] == LOCKED:
+                    return
+        finally:
+            with self.changed:
+                self.viewers -= 1
+                if not self.viewers:
+                    self.worker = self.latest = None
 
 
 def frames(sources):

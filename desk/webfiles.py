@@ -71,6 +71,12 @@ class Resource:
     digest: str
     size: int
 
+    def read(self):
+        data = content(self.name, self.path)
+        if sha256(data).hexdigest() != self.digest:
+            raise ValueError("面板文件正在更新")
+        return data
+
 
 class Publisher:
     def __init__(self):
@@ -145,11 +151,12 @@ class Publisher:
         with ZipFile(out, "w") as archive:
             for i in indexes:
                 item = files[i]
-                data = content(item.name, item.path)
-                if sha256(data).hexdigest() != item.digest:
-                    raise ValueError("面板文件正在更新")
                 method = ZIP_STORED if item.path.suffix in {".jpg", ".png", ".webp"} else ZIP_DEFLATED
-                archive.writestr(item.digest, data, compress_type=method, compresslevel=3)
+                archive.writestr(item.digest, item.read(), compress_type=method, compresslevel=3)
         body = out.getvalue()
         print("发送面板", version[:12], len(indexes), "个文件", len(body), "字节", flush=True)
         return "application/zip", body
+
+    def resource(self, name):
+        with self.lock:
+            return self.files.get(name)

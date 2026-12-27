@@ -4,12 +4,64 @@ if (!window.Android) window.Android = {};
 try { localStorage.setItem('cfg', JSON.stringify(config)); } catch (_) {}
 const cacheKey = 'desk-v1';
 let cached = {};
-try { cached = JSON.parse(localStorage.getItem(cacheKey)) || {}; } catch (_) {}
+try {
+  if (window.deskBrowser) localStorage.removeItem(cacheKey);
+  else cached = JSON.parse(localStorage.getItem(cacheKey)) || {};
+} catch (_) {}
 export let current = cached;
 export let connected = false;
 export let revision = 0;
 let previous = null, due = 0, notifiedEvent = null, lockVersion = 0;
 const net = window.fetch.bind(window);
+// 浏览器使用与原生层相同的 10 字节姿势帧。网络分块可能截断或合并多帧。
+if (window.deskBrowser) {
+  let active=null, retry;
+  async function connect() {
+    const stream=active=new AbortController();
+    let timer;
+    function heartbeat() {
+      clearTimeout(timer);
+      timer=setTimeout(()=>stream.abort(),4000);
+    }
+    heartbeat();
+    try {
+      const r=await net('/motion',{signal:stream.signal,cache:'no-store',headers:{'X-PhoneBox-Panel':'1'}});
+      if (!r.ok || !r.body) return;
+      const reader=r.body.getReader();
+      const bytes=new Uint8Array(10), frame=new DataView(bytes.buffer);
+      let used=0;
+      while (active===stream) {
+        const {value,done}=await reader.read();
+        if (done || active!==stream) break;
+        heartbeat();
+        for (let i=0;i<value.length;i++) {
+          bytes[used++]=value[i];
+          if (used!==10) continue;
+          used=0;
+          const mask=frame.getInt32(0)*4294967296+frame.getUint32(4);
+          window.deskPose?.(mask,frame.getInt8(8),frame.getInt8(9));
+          if (active!==stream || mask===-1) return;
+        }
+      }
+    } catch (_) {
+      // 切页主动断开，仍在显示时才重连。
+    } finally {
+      clearTimeout(timer);
+      stream.abort();
+      if (active===stream) {
+        window.deskPose?.(-3,0,0);
+        retry=setTimeout(connect,1200);
+      }
+    }
+  }
+  window.Android.watchPet=visible=>{
+    clearTimeout(retry);
+    active?.abort();
+    active=null;
+    if (visible) connect();
+  };
+}
+
 export async function wallpaperResource(name, signal) {
   const r = await net('/wallpaper/'+name,{signal,cache:'no-store',headers:{'X-PhoneBox-Panel':'1'}});
   if (!r.ok) throw Object.assign(new Error('图库暂不可用'),{status:r.status});
@@ -82,9 +134,15 @@ async function refresh(signal) {
     if (connected) notify(previous,data);
     previous = current = data;
     connected = true;
-    // 离线重开只保留额度汇总，锁屏时连汇总一起清除。
-    const saved = JSON.stringify({locked:data.locked,usage:data.usage});
-    try { if (localStorage.getItem(cacheKey)!==saved) localStorage.setItem(cacheKey,saved); } catch (_) {}
+    if (window.deskBrowser) {
+      const version=r.headers.get('X-Desk-Panel');
+      if (version && version!==window.deskBrowser && !data.locked && window.deskCanReload?.())
+        location.reload();
+    } else {
+      // 手机离线重开只保留额度汇总，锁屏时连汇总一起清除。
+      const saved = JSON.stringify({locked:data.locked,usage:data.usage});
+      try { if (localStorage.getItem(cacheKey)!==saved) localStorage.setItem(cacheKey,saved); } catch (_) {}
+    }
   } catch (_) {
     connected = false;
     previous = null;

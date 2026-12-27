@@ -7,6 +7,7 @@ import signal
 import subprocess
 import time
 from build import APK, OUT, build
+from desktop import BrowserServer
 from host import Feed, PORT, PRIVATE, Server, USB, access_key, prepare
 from sources import Sources
 
@@ -81,6 +82,14 @@ def run():
         for server in servers:
             server.start()
             stack.callback(server.shutdown)
+        for ip in [USB,lan] if lan else [USB]:
+            try:
+                browser = stack.enter_context(BrowserServer(feed,ip))
+            except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+                print("网页入口未启动，手机服务继续运行",ip,exc,flush=True)
+                continue
+            browser.start()
+            stack.callback(browser.shutdown)
         print(f"前台工作屏已启动，进程 {os.getpid()}，"+("无线和 USB" if lan else "仅 USB")+"，按 Ctrl+C 退出",flush=True)
         if args.install:
             start_app(feed)

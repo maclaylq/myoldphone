@@ -1,4 +1,5 @@
 """本机只读信息源。仅显示终端发起请求时采集。"""
+from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from ipaddress import ip_address
@@ -67,10 +68,13 @@ class Feed:
     def __init__(self, sources, token, lan=None):
         self.sources, self.token, self.lan = sources, token, lan
         self.lock = threading.Lock()
-        self.viewers = threading.BoundedSemaphore(2)
+        self.poses = motion.Poses(sources)
         self.panel = Publisher()
         self.nonce, self.deadline = "", 0
         self.last, self.data = 0, None
+        self.last_phone = 0
+        self.browser_url = None
+        self.browsers = {}
         self.requests = {"usb":0, "wifi":0}
         self.last_route = None
 
@@ -81,6 +85,21 @@ class Feed:
 
     def authorized(self, header):
         return header.isascii() and secrets.compare_digest(header, "Bearer "+self.token)
+
+    def _snapshot(self, now):
+        if self.data is None or now-self.last >= 2:
+            self.data, self.last = self.sources.snapshot(), now
+        return self.data
+
+    def browser_snapshot(self, peer):
+        with self.lock:
+            now = time.monotonic()
+            data = self._snapshot(now)
+            self.browsers = {p:t for p,t in self.browsers.items() if now-t < 16}
+            if peer not in self.browsers:
+                print("浏览器已连接工作屏",peer,flush=True)
+            self.browsers[peer] = now
+            return data
 
     def read(self, route, path, header):
         with self.lock:
@@ -93,13 +112,47 @@ class Feed:
                     return {"token":self.token, "lan":self.lan or ""}
             if path != "/snapshot" or not self.authorized(header):
                 return None
-            if self.data is None or now-self.last >= 2:
-                self.data, self.last = self.sources.snapshot(), now
+            data = self._snapshot(now)
+            self.last_phone = now
             self.requests[route] += 1
             if route != self.last_route:
                 self.last_route = route
                 print("工作屏已连接，当前使用 " + ("Wi-Fi" if route == "wifi" else "USB"), flush=True)
-            return dict(self.data,route=route)
+            return dict(data,route=route)
+
+    def stream_motion(self, handler, *, browser=None):
+        # 各端独立检查最近一次快照，其他设备在线不能替本端延长采集时间。
+        def fresh():
+            last = self.browsers.get(browser,0) if browser else self.last_phone
+            return last and time.monotonic()-last < 16
+
+        if not fresh() or not self.data or self.data.get("locked"):
+            return handler.send_error(403)
+        try:
+            handler.send_response(200)
+            handler.send_header("Content-Type", "application/octet-stream")
+            handler.send_header("Cache-Control", "no-store")
+            handler.send_header("Cross-Origin-Resource-Policy", "same-origin")
+            handler.send_header("X-Content-Type-Options", "nosniff")
+            handler.send_header("Connection", "close")
+            if browser:
+                handler.send_header("Transfer-Encoding", "chunked")
+            handler.end_headers()
+            with closing(self.poses.watch()) as poses:
+                for i,(mask,x,y) in enumerate(poses):
+                    if not fresh():
+                        break
+                    if mask == motion.LOCKED:
+                        with self.lock:
+                            self.data, self.last = {"locked":True}, time.monotonic()
+                    frame = struct.pack(">qbb",mask,x,y)
+                    handler.wfile.write(b"a\r\n"+frame+b"\r\n" if browser else frame)
+                    if not i and browser:
+                        print("网页桌宠已连接",browser,flush=True)
+            if browser:
+                handler.wfile.write(b"0\r\n\r\n")
+        except OSError:
+            pass  # 翻页或退到后台。
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -109,37 +162,24 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def stream_motion(self, header):
-        feed = self.server.feed
-        if not feed.authorized(header) or not feed.data or feed.data.get("locked"):
+        if not self.server.feed.authorized(header):
             self.send_error(403)
             return
-        if not feed.viewers.acquire(blocking=False):
-            self.send_error(503)
-            return
-        try:
-            self.send_response(200)
-            self.send_header("Content-Type", "application/octet-stream")
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("Connection", "close")
-            self.end_headers()
-            for mask, x, y in motion.frames(feed.sources):
-                # 即使手机没有正常关闭连接，快照停止后也要停采。
-                if time.monotonic() - feed.last > 16:
-                    break
-                if mask == motion.LOCKED:
-                    with feed.lock:
-                        feed.data, feed.last = {"locked":True}, time.monotonic()
-                self.wfile.write(struct.pack(">qbb", mask, x, y))
-        except OSError:
-            pass  # 翻页或退到后台。
-        finally:
-            feed.viewers.release()
+        self.server.feed.stream_motion(self)
 
     def do_GET(self):
         header = self.headers.get("Authorization","")
         if self.path == "/motion":
             return self.stream_motion(header)
         feed = self.server.feed
+        if self.path == "/" and feed.browser_url and "text/html" in self.headers.get("Accept",""):
+            self.send_response(302)
+            self.send_header("Location",feed.browser_url)
+            self.send_header("Cache-Control","no-store")
+            self.send_header("Referrer-Policy","no-referrer")
+            self.send_header("Content-Length","0")
+            self.end_headers()
+            return
         if self.path.startswith("/panel/"):
             if not feed.authorized(header):
                 return self.send_error(403)

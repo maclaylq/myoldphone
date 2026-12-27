@@ -23,6 +23,8 @@ function preferences() {
   return {id:'eva',day:'',daily:true};
 }
 const prefs=preferences();
+const localOnly=Boolean(window.deskBrowser);
+if (localOnly && !prefs.day) prefs.day=day();
 if (!['cn','bh','wh','hao'].includes(prefs.source)) prefs.source='cn';
 function categoryFor(site,choice) {
   return categories[choice]?.[site==='hao'?'bh':site]?choice:'anime';
@@ -143,6 +145,11 @@ const sheet=document.querySelector('#ds-chooser'), grid=sheet.querySelector('.ds
 const daily=sheet.querySelector('[data-daily]'), note=document.querySelector('#ds-wall-note');
 const source=sheet.querySelector('.ds-source select'), kind=sheet.querySelector('.ds-kind select');
 const importer=sheet.querySelector('.ds-import'), files=importer.querySelector('input');
+if (localOnly) {
+  sheet.querySelector('.ds-filters').remove();
+  sheet.querySelector('[data-list="history"]').style.display='none';
+  importer.querySelector('[data-site]').remove();
+}
 function showFilters(site=prefs.source) {
   source.value=site;
   kind.parentElement.hidden=site==='hao';
@@ -256,6 +263,12 @@ async function change(manual) {
   if (!active() || !sheet.hidden || refresh.disabled) return;
   const token=++generation;
   busy(true);
+  if (localOnly) {
+    const pool=[...originals.filter(p=>p.id!=='black'),...personal];
+    await select(pool[(pool.findIndex(p=>p.id===current)+1)%pool.length],token);
+    if (token===generation) busy(false);
+    return;
+  }
   if (prefs.source==='hao') {
     const others=personal.filter(p=>p.id!==current);
     if (others.length) await select(others[Math.floor(Math.random()*others.length)],token);
@@ -297,7 +310,7 @@ function checkDay() {
   if (prefs.day!==day()) {
     if (upcoming || Date.now()>=retryAt) change(false);
   }
-  else if (prefs.source!=='hao' && navigator.onLine && !upcoming && Date.now()>=retryAt) prepare();
+  else if (!localOnly && prefs.source!=='hao' && navigator.onLine && !upcoming && Date.now()>=retryAt) prepare();
 }
 
 function renderList(name) {
@@ -310,13 +323,14 @@ function renderList(name) {
   importer.hidden=name!=='personal';
   importer.querySelector('[data-manage]').hidden=!personal.length;
   importer.querySelector('[data-manage]').textContent=managing?'完成':'管理';
-  importer.querySelector('small').textContent=managing?'点两次移除副本，手机原文件会保留':
+  importer.querySelector('small').textContent=managing?'点两次移除副本，本机原文件会保留':
     '可多选 · 图片 ≤16 MB，MP4 / WebM ≤64 MB · '+personal.length+'/30';
   grid.classList.toggle('managing',managing && name==='personal');
   grid.replaceChildren();
   grid.scrollTop=0;
   if (!list.length) {
-    grid.innerHTML=name==='personal'?'<p>在哲风官网下载壁纸后，回到这里导入。<br>选中一张即可轮换，视频会静音循环。</p>':
+    grid.innerHTML=localOnly?'<p>可从本机导入图片或视频，视频会静音循环。</p>':
+      name==='personal'?'<p>在哲风官网下载壁纸后，回到这里导入。<br>选中一张即可轮换，视频会静音循环。</p>':
       '<p>联网换图后，新壁纸会自动保存在这里</p>';
     return;
   }
@@ -368,7 +382,8 @@ function open() {
   cancel();
   note.hidden=true;
   daily.setAttribute('aria-checked',String(prefs.daily));
-  renderList(prefs.source==='hao'?'personal':find(current)?.blob?'history':'originals');
+  renderList(localOnly ? (find(current)?.local?'personal':'originals') :
+    prefs.source==='hao'?'personal':find(current)?.blob?'history':'originals');
   sheet.hidden=false;
   syncMotion();
   button.setAttribute('aria-expanded','true');
