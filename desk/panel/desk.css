@@ -10,21 +10,36 @@
 }
 html body {background:#030709!important}
 html body::before {display:none!important}
-#ds-video {position:fixed;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;opacity:0}
+/* 翻页只改变前景。图片、视频和底层遮罩保持连续，淡出时也不会露出亮色原图。 */
+#ds-backdrop {position:fixed;inset:0;overflow:hidden;pointer-events:none;background:#05090b}
+#ds-backdrop::before,#ds-backdrop::after,#ds-video {position:absolute;inset:0;width:100%;height:100%}
+#ds-backdrop::before {
+  content:"";background:var(--desk-image,none) var(--wide-crop,center) / cover no-repeat;
+}
+#ds-backdrop::after {content:"";background:rgba(2,7,10,.7)}
+#ds-video {object-fit:cover;opacity:0}
 #ds-video.show {opacity:1}
-body:not(.night):not(.desk-locked) #ds-video.show ~ #pager {background:transparent!important}
-body.night #ds-video,body.desk-locked #ds-video {display:none}
-#pager {
-  background-color:#05090b!important;
-  background-image:var(--desk-image,none)!important;
-  background-size:cover!important;
-  background-repeat:no-repeat!important;
-  background-position:var(--wide-crop,center)!important;
+body.night #ds-backdrop,body.desk-locked #ds-backdrop,body[data-desk-wall=black] #ds-backdrop {display:none}
+/* 两次反向旋转让画面保持水平，中心匀速绕行。平移半径小于最小缩放留出的边距。 */
+@keyframes ds-drift {
+  from {transform:rotate(0turn) translateY(.85vmin) rotate(0turn)}
+  to {transform:rotate(1turn) translateY(.85vmin) rotate(-1turn)}
 }
+@keyframes ds-zoom {
+  from {transform:scale(1.02)}
+  to {transform:scale(1.04)}
+}
+@media (prefers-reduced-motion:no-preference) {
+  #ds-backdrop.photo {animation:ds-zoom 28s ease-in-out infinite alternate}
+  #ds-backdrop.photo::before {animation:ds-drift 42s linear infinite}
+  #ds-backdrop.photo.resting,
+  #ds-backdrop.photo.resting::before {animation-play-state:paused}
+}
+#pager {background:transparent!important}
 #pager .page {
-  background:linear-gradient(108deg,rgba(5,15,21,.9),rgba(7,19,28,.81) 50%,rgba(8,15,18,.81))!important;
+  background:linear-gradient(108deg,rgba(7,20,28,.667),rgba(17,43,64,.367) 50%,rgba(19,32,37,.367))!important;
 }
-#pager .page[data-id=desk] {background:rgba(2,7,10,.7)!important}
+#pager .page[data-id=desk] {background:transparent!important}
 body[data-desk-wall=black] #pager,body[data-desk-wall=black] #pager .page,
 body.night #pager,body.desk-locked #pager {background:#000!important}
 body[data-desk-wall=black] .ds-housing,body.desk-locked .ds-housing,body.night .ds-housing,
@@ -37,6 +52,10 @@ body.night #ds-chooser,body.desk-locked #ds-chooser {display:none!important}
 }
 .ds-housing {position:fixed;inset:0;width:100%;height:100%;z-index:4;pointer-events:none}
 .ds-housing.tall {display:none}
+.ds-housing .ds-lamp {fill:#506364;transition:fill .22s ease}
+.ds-housing .ds-lamp.on {fill:#ffbc70}
+.ds-housing .ds-sweep {fill:none;stroke:#ffbc6c;stroke-width:2;stroke-linejoin:round;
+  stroke-linecap:round;stroke-dasharray:14 110;opacity:0}
 .ds {
   position:absolute;inset:0;padding:0 6vmin 2vmin;min-width:0;
   display:flex;flex-direction:column;justify-content:center;align-items:stretch;
@@ -216,8 +235,8 @@ body #offline,#dots .page-all,#ptitle {display:none!important}
   #ds-wall-tools {--ux:calc(100vw / 360);--uy:calc(100vh / 780)}
   .ds-housing.tall {display:block}
   .ds-housing.wide {display:none}
-  #pager {background-position:var(--tall-crop,center)!important}
-  #pager .page:not([data-id=desk]) {background:rgba(6,18,24,.83)!important}
+  #ds-backdrop::before {background-position:var(--tall-crop,center)}
+  #pager .page:not([data-id=desk]) {background:rgba(12,35,46,.433)!important}
   .ds {padding:0 5vmin}
   .ds-clock {padding:0}
   .ds-time {width:75vmin;margin:6vmin 0}

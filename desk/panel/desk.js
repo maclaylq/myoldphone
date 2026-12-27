@@ -1,14 +1,15 @@
 import { W } from './registry.js';
 import { current as data, revision } from './feed.js';
-import { clockFace } from './instrument.js';
+import { bindFrame, clockFace } from './instrument.js';
 import { createPet } from './pet.js';
 import './wallpaper.js';
 
 // 工作屏组件和上游布局都已挂载，原生层才把此版本设为下次启动入口。
-document.addEventListener('DOMContentLoaded',()=>{
+document.addEventListener('DOMContentLoaded',async()=>{
   const pager=document.getElementById('pager');
   // 上游会捕获单个组件的初始化错误，布局建好时也可能只剩错误提示。
   if (!window.__pbUp || !pager?.querySelector('.ds') || pager.querySelector('.w > .empty')) return;
+  bindFrame(await import('./main.js'));
   if (document.querySelector('link[href="desk.css"]')?.sheet)
     window.Android?.panelReady?.(location.pathname);
 },{once:true});

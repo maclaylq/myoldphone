@@ -33,19 +33,32 @@ prefs.category=categoryFor(prefs.source,prefs.category);
 const fromSource=photo=>photo.id.startsWith(prefs.source+'-') &&
   (prefs.category==='all' || photo.category===prefs.category);
 let panel, library, history=[], personal=[], upcoming, fetching, retryAt=0;
-let current, imageUrl, generation=0, restorePause, noticeTimer;
+let current, imageUrl, generation=0, heldForPanel=false, noticeTimer;
 let importing=false, managing=false, deleting, tabName;
 const find=id=>history.find(x=>x.id===id)||personal.find(x=>x.id===id)||originals.find(x=>x.id===id);
-const movie=document.createElement('video');
+const backdrop=document.createElement('div'), movie=document.createElement('video');
+backdrop.id='ds-backdrop';
+backdrop.setAttribute('aria-hidden','true');
 movie.id='ds-video';
 movie.setAttribute('aria-hidden','true');
 movie.muted=movie.defaultMuted=movie.loop=movie.playsInline=true;
 movie.volume=0;
 movie.disablePictureInPicture=true;
-document.getElementById('pager').before(movie);
-function syncVideo() {
+backdrop.append(movie);
+document.getElementById('pager').before(backdrop);
+function syncMotion() {
+  const hold=!active() || !sheet.hidden || Boolean(document.querySelector('.ds-skins:not([hidden])'));
+  backdrop.classList.toggle('resting',hold);
+  // 所有临时暂停共用一处恢复逻辑，避免从文件选择器回来时解除用户的固定。
+  if (panel && hold && !panel.pagePaused) {
+    heldForPanel=panel.setPagePaused(true);
+  } else if (!hold && heldForPanel) {
+    heldForPanel=false;
+    panel.noteFrameTouch();
+    panel.setPagePaused(false);
+  }
   if (!movie.hasAttribute('src')) return;
-  if (!active() || !sheet.hidden) movie.pause();
+  if (hold) movie.pause();
   else if (movie.paused && !movie.error) {
     const src=movie.src;
     movie.play().catch(e=>{
@@ -64,6 +77,7 @@ function paint(photo,url) {
   }
   current=photo.id;
   body.dataset.deskWall=current;
+  backdrop.classList.toggle('photo',!photo.video && current!=='black');
   const still=photo.video?photo.thumb:url||photo.thumb;
   body.style.setProperty('--desk-image',current==='black'?'none':'url("'+still+'")');
   body.style.setProperty('--wide-crop',photo.wide||'center');
@@ -72,7 +86,7 @@ function paint(photo,url) {
   imageUrl=url;
   if (photo.video) {
     movie.src=url;
-    syncVideo();
+    syncMotion();
   }
 }
 paint(find(prefs.id)||originals[0]);
@@ -273,7 +287,7 @@ async function change(manual) {
   }
 }
 function checkDay() {
-  syncVideo();
+  syncMotion();
   if (!active()) {
     if (!sheet.hidden && (panel?.nightOn || body.matches('.desk-locked,.night'))) close();
     if (panel && refresh.disabled) cancel();
@@ -346,8 +360,6 @@ function close() {
   sheet.hidden=true;
   grid.replaceChildren();
   button.setAttribute('aria-expanded','false');
-  restorePause?.();
-  restorePause=null;
   if (active()) button.focus({preventScroll:true});
   checkDay();
 }
@@ -355,14 +367,10 @@ function open() {
   if (!sheet.hidden || !active()) return;
   cancel();
   note.hidden=true;
-  if (!panel.pagePaused) {
-    panel.setPagePaused(true);
-    restorePause=()=>panel.setPagePaused(false);
-  }
   daily.setAttribute('aria-checked',String(prefs.daily));
   renderList(prefs.source==='hao'?'personal':find(current)?.blob?'history':'originals');
   sheet.hidden=false;
-  syncVideo();
+  syncMotion();
   button.setAttribute('aria-expanded','true');
   (grid.querySelector('[aria-pressed=true]')||daily).focus({preventScroll:true});
 }
@@ -516,6 +524,10 @@ async function start() {
   button.disabled=false;
   busy(false);
   new MutationObserver(checkDay).observe(body,{attributes:true,attributeFilter:['class']});
+  // 转屏时桌宠选择器会随页面重建。
+  const pickers=new MutationObserver(syncMotion);
+  pickers.observe(panel.pager,{subtree:true,attributes:true,attributeFilter:['hidden']});
+  pickers.observe(document.getElementById('dots'),{childList:true});
   document.addEventListener('visibilitychange',checkDay);
   window.addEventListener('desk-pause',checkDay);
   window.addEventListener('desk-resume',checkDay);
