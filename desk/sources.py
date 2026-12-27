@@ -145,8 +145,9 @@ class Dock:
 
 class Claude:
     """只在本机跟踪状态迁移，不发送目录、提示、会话标识或进程号。"""
-    def __init__(self, folder=None):
+    def __init__(self, folder=None, is_running=None):
         self.folder = folder or Path.home()/".claude/sessions"
+        self.is_running = is_running
         self.previous = {}
         self.done = 0
 
@@ -160,7 +161,13 @@ class Claude:
                 pid = row.get("pid")
                 if type(pid) is not int or pid <= 0:
                     continue
-                os.kill(pid, 0)  # 只检查是否存活，不发送信号。
+                if self.is_running:
+                    if not self.is_running(pid):
+                        continue
+                elif os.name == "posix":
+                    os.kill(pid, 0)
+                else:
+                    continue
                 status = row.get("status")
                 key = (pid, row.get("sessionId"))
                 if status == "idle" and self.previous.get(key) in ("busy","shell"):

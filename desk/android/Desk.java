@@ -19,6 +19,7 @@ import java.util.Collections;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLSocketFactory;
 import org.json.JSONObject;
 
 public final class Desk extends Activity implements SensorEventListener {
@@ -26,10 +27,19 @@ public final class Desk extends Activity implements SensorEventListener {
     private WebView web;
     private SensorManager sensors;
     private SharedPreferences prefs;
-    private volatile String pairing = "";
+    private static final class Link {
+        final String key, lan;
+        final SSLSocketFactory tls;
+        Link(String key,String lan,SSLSocketFactory tls) {
+            this.key=key; this.lan=lan; this.tls=tls;
+        }
+    }
+    private volatile Link peer;
     private volatile String route = "";
     private volatile Thread motionWorker;
-    private boolean foreground;
+    private volatile boolean foreground;
+    private Nearby nearby;
+    private volatile boolean looking;
     private long retryWifi, lastLight;
     private static final String TAG = "PhoneBoxDesk";
     private static final int PICK_WALLS = 94;
@@ -44,6 +54,7 @@ public final class Desk extends Activity implements SensorEventListener {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getSharedPreferences("desk", MODE_PRIVATE);
+        nearby = new Nearby(this);
         sensors = (SensorManager)getSystemService(SENSOR_SERVICE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         web = new WebView(this);
@@ -112,7 +123,8 @@ public final class Desk extends Activity implements SensorEventListener {
         showPage(active);
     };
 
-    private void checkPanel(String host, String key, String version) {
+    private void checkPanel(String host, Link link, String version) {
+        if (link!=peer) return;
         offered = version;
         if (!foreground || loading || downloading || version==null || !version.matches("[0-9a-f]{64}") ||
                 version.equals(rejected) || (page!=null && version.equals(page.version))) return;
@@ -123,9 +135,10 @@ public final class Desk extends Activity implements SensorEventListener {
         downloading = true;
         FILES.execute(() -> {
             try {
-                PanelCache.Page next = cache.load(version,path -> connection(host,path,key));
+                PanelCache.Page next = cache.load(version,path -> connection(host,path,link));
                 runOnUiThread(() -> {
                     downloading = false;
+                    if (link!=peer) return;
                     pending = next;
                     applyPending();
                 });
@@ -168,11 +181,6 @@ public final class Desk extends Activity implements SensorEventListener {
     }
 
     private void applyIntent(Intent intent) {
-        String code = intent.getStringExtra("setup");
-        if (code != null && code.matches("[a-zA-Z0-9_-]{32}")) {
-            intent.removeExtra("setup");
-            pairing = code;
-        }
         String mode = intent.getStringExtra("orientation");
         if (mode != null) setRequestedOrientation("wide".equals(mode) ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE :
                 "tall".equals(mode) ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
@@ -194,6 +202,7 @@ public final class Desk extends Activity implements SensorEventListener {
     @Override protected void onResume() {
         super.onResume();
         foreground = true;
+        if (!prefs.contains("cert") && Pair.pending.get()==null) nearby.show();
         web.onResume();
         if (loading) web.postDelayed(bootTimeout,30000);
         web.evaluateJavascript("if(window.onAppPause)window.onAppPause(false); window.dispatchEvent(new Event('desk-resume'))",null);
@@ -202,6 +211,7 @@ public final class Desk extends Activity implements SensorEventListener {
     }
     @Override protected void onPause() {
         foreground = false;
+        nearby.dismiss();
         web.removeCallbacks(bootTimeout);
         motionWorker = null;
         sensors.unregisterListener(this);
@@ -210,6 +220,7 @@ public final class Desk extends Activity implements SensorEventListener {
         super.onPause();
     }
     @Override protected void onDestroy() {
+        nearby.close();
         if (fileResult!=null) fileResult.onReceiveValue(null);
         ((ViewGroup)web.getParent()).removeView(web);
         web.destroy();
@@ -223,6 +234,9 @@ public final class Desk extends Activity implements SensorEventListener {
         web.evaluateJavascript("if(window.onAndroidSensor)window.onAndroidSensor('light',"+e.values[0]+")",null);
     }
     public final class Display {
+        @JavascriptInterface public void chooseComputer() {
+            runOnUiThread(()->{ if (foreground) nearby.show(); });
+        }
         @JavascriptInterface public void panelReady(String path) {
             runOnUiThread(() -> {
                 if (isDestroyed() || !loading || !(page.prefix+"index.html").equals(path)) return;
@@ -312,7 +326,7 @@ public final class Desk extends Activity implements SensorEventListener {
         } else return error(403);
         HttpsURLConnection c = (HttpsURLConnection)url.openConnection();
         c.setInstanceFollowRedirects(false);
-        c.setRequestProperty("User-Agent","DeskPanel/0.8 (Android)");
+        c.setRequestProperty("User-Agent","DeskPanel/0.9.1 (Android)");
         c.setUseCaches(false);
         c.setConnectTimeout(4000);
         c.setReadTimeout(8500);
@@ -329,24 +343,38 @@ public final class Desk extends Activity implements SensorEventListener {
             return response(200,"text/html".equals(mime)?"text/plain":mime,new ByteArrayInputStream(data));
         } finally { c.disconnect(); }
     }
-    // Mac 链路只信任安装包内的配对证书。
-    private HttpsURLConnection connection(String host, String path, String key) throws IOException {
+    // 电脑和外部壁纸使用各自的信任范围。
+    private HttpsURLConnection connection(String host, String path, Link link) throws IOException {
         URL url = new URL("https",host,18765,path);
         HttpsURLConnection c = (HttpsURLConnection)url.openConnection(Proxy.NO_PROXY);
         c.setInstanceFollowRedirects(false);
-        c.setConnectTimeout(750);
+        c.setSSLSocketFactory(link.tls);
+        c.setConnectTimeout(1000);
         c.setReadTimeout(1700);
-        c.setRequestProperty("Authorization", "Bearer "+key);
+        c.setRequestProperty("Authorization", "Bearer "+link.key);
         c.setUseCaches(false);
         return c;
     }
-    private String get(String host, String path, String key) throws IOException {
-        HttpsURLConnection c = connection(host,path,key);
+    private String get(String host, String path, Link link) throws IOException {
+        HttpsURLConnection c = connection(host,path,link);
         try {
+            if (path.equals("/snapshot") && c.getResponseCode()==403 && link==peer &&
+                    prefs.getBoolean("wireless",false)) {
+                prefs.edit().remove("key").remove("cert").remove("lan").remove("wireless").apply();
+                peer=null;
+                route="";
+                runOnUiThread(()->{
+                    if (isDestroyed()) return;
+                    web.evaluateJavascript("localStorage.removeItem('desk-v1')",null);
+                    showPage(null);
+                    if (foreground) nearby.show();
+                });
+                throw new IOException();
+            }
             byte[] data = read(c,65536);
             if (path.equals("/snapshot")) {
                 String version = c.getHeaderField("X-Desk-Panel");
-                runOnUiThread(() -> checkPanel(host,key,version));
+                runOnUiThread(() -> checkPanel(host,link,version));
             }
             return new String(data,StandardCharsets.UTF_8);
         } finally { c.disconnect(); }
@@ -362,16 +390,17 @@ public final class Desk extends Activity implements SensorEventListener {
     private void watchMotion() {
         Thread worker = Thread.currentThread();
         while (worker == motionWorker) {
-            String via = route, key = prefs.getString("key","");
-            String host = via.equals("wifi") ? prefs.getString("lan","") : USB;
-            if (!via.isEmpty() && !key.isEmpty() && !host.isEmpty()) {
+            String via = route;
+            Link link = peer;
+            if (!via.isEmpty() && link!=null) {
+                String host = via.equals("wifi") ? link.lan : USB;
                 try {
-                    HttpsURLConnection c = connection(host,"/motion",key);
+                    HttpsURLConnection c = connection(host,"/motion",link);
                     c.setReadTimeout(2400);
                     try {
                         if (c.getResponseCode()!=200) throw new IOException();
                         try (DataInputStream in = new DataInputStream(c.getInputStream())) {
-                            while (worker == motionWorker && via.equals(route)) {
+                            while (worker == motionWorker && link==peer && via.equals(route)) {
                                 long keys = in.readLong();
                                 int x = in.readByte(), y = in.readByte();
                                 if (keys < -2 || keys >= (1L << 45) || Math.abs(x)>1 || Math.abs(y)>1)
@@ -388,30 +417,85 @@ public final class Desk extends Activity implements SensorEventListener {
             if (worker == motionWorker) SystemClock.sleep(1200);
         }
     }
-    private synchronized String snapshot() throws Exception {
-        String code = pairing;
-        if (!code.isEmpty()) {
+    synchronized void saveWireless(Nearby.Computer pc,String key,SSLSocketFactory tls) throws IOException {
+        if (!prefs.edit().putString("key",key).putString("lan",pc.host).putString("cert",pc.cert)
+                .putBoolean("wireless",true).commit()) throw new IOException();
+        route="";
+        retryWifi=0;
+        peer=new Link(key,pc.host,tls);
+        Log.i(TAG,"已连接无线工作屏");
+    }
+
+    void connected() {
+        if (isDestroyed()) return;
+        offered=null;
+        web.evaluateJavascript("localStorage.removeItem('desk-v1')",null);
+        showPage(null);
+    }
+
+    // 电脑换网后只尝试持有原公钥的主机。发现广播中的地址和名称均不作为凭据。
+    private void rediscover(Link expected) {
+        if (looking || !foreground || peer!=expected) return;
+        looking=true;
+        String saved=prefs.getString("cert","");
+        new Thread(()->{
             try {
-                JSONObject pair = new JSONObject(get(USB,"/pair",code));
-                prefs.edit().putString("key",pair.getString("token")).putString("lan",pair.getString("lan")).apply();
-                pairing = "";
+                java.security.PublicKey key=Pair.certificate(saved).getPublicKey();
+                for (Nearby.Computer pc:Nearby.find()) {
+                    try {
+                        if (!key.equals(Pair.certificate(pc.cert).getPublicKey())) continue;
+                        SSLSocketFactory tls=Pair.trust(pc.cert);
+                        synchronized (this) {
+                            if (!foreground || peer!=expected || !route.isEmpty()) return;
+                            saveWireless(pc,expected.key,tls);
+                        }
+                        return;
+                    } catch (Exception ignored) {}
+                }
+            } catch (Exception ignored) {
+            } finally { looking=false; }
+        },"DeskDiscovery").start();
+    }
+
+    private synchronized String snapshot() throws Exception {
+        Pair.Request request=Pair.pending.getAndSet(null);
+        if (request!=null) {
+            try {
+                Link attempt=new Link(request.code,"",Pair.trust(request.cert));
+                JSONObject pair = new JSONObject(get(USB,"/pair",attempt));
+                Link next=new Link(pair.getString("token"),pair.getString("lan"),attempt.tls);
+                if (!prefs.edit().putString("key",next.key).putString("lan",next.lan)
+                        .putString("cert",request.cert).remove("wireless").commit()) throw new IOException();
+                route = "";
+                peer = next;
                 retryWifi = 0;
-                Log.i(TAG,"已配对");
-            } catch (IOException e) {
-                if (!prefs.contains("key")) throw e;
-                pairing = "";
+                Log.i(TAG,"已通过数据线配对");
+            } catch (IOException | org.json.JSONException e) {
+                Log.w(TAG,"配对失败 "+e.getClass().getSimpleName());
             }
         }
-        String lan = prefs.getString("lan",""), key = prefs.getString("key","");
-        if (key.isEmpty()) throw new IOException();
-        if (!lan.isEmpty() && SystemClock.elapsedRealtime() >= retryWifi) {
+        if (peer==null) {
+            String key=prefs.getString("key",""), cert=prefs.getString("cert","");
+            if (key.isEmpty() || cert.isEmpty()) throw new IOException();
+            peer=new Link(key,prefs.getString("lan",""),Pair.trust(cert));
+        }
+        Link link=peer;
+        if (!link.lan.isEmpty() && SystemClock.elapsedRealtime() >= retryWifi) {
             try {
-                String data = get(lan,"/snapshot",key);
+                String data = get(link.lan,"/snapshot",link);
                 route = "wifi";
                 return data;
-            } catch (IOException e) { retryWifi = SystemClock.elapsedRealtime()+30000; }
+            } catch (IOException e) {
+                if (peer==null) throw e;
+                if (prefs.getBoolean("wireless",false)) {
+                    route="";
+                    rediscover(link);
+                    throw e;
+                }
+                retryWifi = SystemClock.elapsedRealtime()+30000;
+            }
         }
-        String data = get(USB,"/snapshot",key);
+        String data = get(USB,"/snapshot",link);
         route = "usb";
         return data;
     }

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; base-uri 'none'">
+<title>工作屏桌宠</title>
+<link rel="stylesheet" href="pet.css">
+<style>
+  body { margin:0; overflow:hidden; background:transparent; user-select:none }
+  button { display:block; appearance:none; width:100vw; height:100vh; border:0; padding:0;
+    background:transparent; color:white; cursor:pointer; font:13px "Microsoft YaHei UI",sans-serif }
+  .ds-scene { display:block; box-sizing:border-box; width:100%; height:100%; padding:7px;
+    filter:drop-shadow(0 4px 3px #0c122544) }
+  .hint { position:fixed; inset:auto 50% 8px auto; transform:translate(50%,4px);
+    border:1px solid #92e2ca70; background:#0b201ff0; color:#fff9e7;
+    font-size:12px; white-space:nowrap; border-radius:20px; padding:5px 12px;
+    opacity:0; transition:opacity .14s,transform .14s; pointer-events:none }
+  button:hover .hint,button:focus-visible .hint { opacity:1; transform:translate(50%,0) }
+</style>
+<button type="button" aria-label="切换桌宠形象">
+  <span class="ds-scene awake"></span>
+  <span class="hint">单击换形象 · 右键打开菜单</span>
+</button>
+<script type="module">
+  import { actor } from './actor.js';
+  import { skins } from './pilot.js';
+  const scene=document.querySelector('.ds-scene'), bridge=window.chrome.webview;
+  let pet, current;
+  function select(id) {
+    if (!skins.some(([key])=>key===id)) id='balance';
+    pet?.reset();
+    current=id;
+    pet=actor(scene,current);
+    try { localStorage.setItem('skin',current); } catch {}
+    bridge.postMessage('skin '+current);
+  }
+  document.querySelector('button').onclick=()=>{
+    const next=(skins.findIndex(([id])=>id===current)+1)%skins.length;
+    select(skins[next][0]);
+  };
+  document.oncontextmenu=e=>{ e.preventDefault(); bridge.postMessage('menu'); };
+  bridge.addEventListener('message',({data})=>{
+    const [type,a,b,c]=data.split(' ');
+    if (type==='skin') select(a);
+    if (type==='reset' || (type==='pose' && +a<0)) pet.reset();
+    else if (type==='pose') pet.pose(+a,+b,+c);
+  });
+  let saved;
+  try { saved=localStorage.getItem('skin'); } catch {}
+  bridge.postMessage('choices '+skins.map(s=>s.join('=')).join('|'));
+  select(saved);
+  setInterval(()=>pet.tick(),1000);
+</script>
+</html>

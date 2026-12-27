@@ -1,5 +1,6 @@
 """本机和同一局域网共用的只读工作屏。"""
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
+from host import LocalHTTPServer
 from ipaddress import ip_address, ip_network
 import json
 import subprocess
@@ -80,7 +81,7 @@ class BrowserHandler(BaseHTTPRequestHandler):
             self.close_connection = True
 
 
-class BrowserServer(ThreadingHTTPServer):
+class BrowserServer(LocalHTTPServer):
     request_queue_size = 32
 
     def __init__(self, feed, address):

@@ -17,7 +17,7 @@ LOCKED, SECURE = -1, -2
 
 class Poses:
     def __init__(self, sources):
-        self.sources = sources
+        self.frames = getattr(sources, "frames", lambda: frames(sources))
         self.changed = threading.Condition()
         self.viewers = self.revision = 0
         self.worker = self.latest = None
@@ -25,7 +25,7 @@ class Poses:
     def _publish(self):
         worker = threading.current_thread()
         try:
-            for pose in frames(self.sources):
+            for pose in self.frames():
                 with self.changed:
                     if self.worker is not worker:
                         return

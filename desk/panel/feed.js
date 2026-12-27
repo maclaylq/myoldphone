@@ -70,6 +70,10 @@ export async function wallpaperResource(name, signal) {
 const json = x => new Response(JSON.stringify(x), {headers:{'Content-Type':'application/json'}});
 const status = document.createElement('div');
 status.id = 'desk-status';
+if (window.Android?.chooseComputer) {
+  status.style.pointerEvents='auto';
+  status.addEventListener('click',()=>{if(!connected) window.Android.chooseComputer();});
+}
 document.body.appendChild(status);
 const shield = document.createElement('div');
 shield.id = 'desk-lock';
@@ -158,7 +162,7 @@ window.fetch = async (url, opts={}) => {
     case '/agent/api/state':
       await refresh(opts.signal);
       if (!connected) throw new TypeError('离线');
-      return json({host:'Mac',cfgVersion:1,evSeq:0,sessionLocked:current.locked});
+      return json({host:current.host || 'Mac',cfgVersion:1,evSeq:0,sessionLocked:current.locked});
     case '/agent/api/config': return json({version:1,config});
     case '/agent/api/calendar': return json({events:current.events||[]});
     case '/agent/api/push': return json({version:1,items:{}});

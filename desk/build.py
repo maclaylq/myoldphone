@@ -5,7 +5,7 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
-from host import HERE, PRIVATE, prepare
+from host import HERE, PRIVATE
 from webfiles import UP, content, inputs
 
 OUT = HERE/"out"
@@ -42,21 +42,21 @@ def shell_assets(folder):
 
 
 def build():
+    PRIVATE.mkdir(mode=0o700,exist_ok=True)
     OUT.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="workscreen-") as tmp:
         base = Path(tmp)
         def run(*args, **kw):
             subprocess.run([str(arg) for arg in args],cwd=base,check=True,**kw)
         shell_assets(base/"assets")
-        for part in ("raw","xml","drawable"):
+        for part in ("xml","drawable"):
             (base/"res"/part).mkdir(parents=True)
-        shutil.copyfile(PRIVATE/"cert.pem",base/"res/raw/desk.pem")
         shutil.copyfile(ANDROID/"network.xml",base/"res/xml/network.xml")
         shutil.copyfile(ANDROID/"icon.xml",base/"res/drawable/icon.xml")
         run(TOOLS/"aapt","package","-f","-M",ANDROID/"AndroidManifest.xml","-S","res","-A","assets",
             "-I",JAR,"-F","unsigned.apk")
         run("javac","--release","8","-encoding","UTF-8","-classpath",JAR,"-d",".",
-            ANDROID/"Desk.java",ANDROID/"PanelCache.java")
+            ANDROID/"Desk.java",ANDROID/"Pair.java",ANDROID/"Nearby.java",ANDROID/"PanelCache.java")
         run(TOOLS/"d8","--lib",JAR,"--min-api","26","--output",".",*base.rglob("*.class"))
         run(TOOLS/"aapt","add","unsigned.apk","classes.dex")
         run(TOOLS/"zipalign","-f","4","unsigned.apk","aligned.apk")
@@ -74,5 +74,4 @@ def build():
 
 
 if __name__ == "__main__":
-    prepare()
     build()

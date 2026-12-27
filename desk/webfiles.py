@@ -9,11 +9,12 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 import json
 import os
 import re
+import sys
 import time
 
 HERE = Path(__file__).resolve().parent
 UP = HERE.parent/"phonebox"
-WWW = UP/"android/app/src/main/assets/www"
+WWW = HERE/"www" if getattr(sys, "frozen", False) else UP/"android/app/src/main/assets/www"
 PANEL = HERE/"panel"
 STATIC = {".html", ".js", ".css", ".json", ".webmanifest", ".ttf", ".png", ".txt"}
 MEDIA = {".jpg", ".png", ".webp", ".svg", ".ttf", ".txt", ".md"}
@@ -51,12 +52,12 @@ def inputs():
 
 def content(name, path):
     if name == "layout.js":
-        layout = json.loads(path.read_text())
+        layout = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(layout, dict) or not layout.get("pages") or not isinstance(layout["pages"], list):
             raise ValueError("布局缺少页面")
         return ("window.deskLayout=" + json.dumps(layout, allow_nan=False) + ";\n").encode()
     if name == "index.html":
-        page = path.read_text()
+        page = path.read_text(encoding="utf-8")
         if page.count(ENTRY) != 1:
             raise ValueError("上游面板入口变更，需先复核")
         return page.replace(ENTRY, INJECT + ENTRY).encode()

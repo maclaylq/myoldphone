@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from ipaddress import ip_address
 from pathlib import Path
+from socketserver import TCPServer
 import json
 import os
 import secrets
@@ -15,7 +16,8 @@ import motion
 from webfiles import Publisher
 
 HERE = Path(__file__).resolve().parent
-PRIVATE = HERE / ".private"
+PRIVATE = (Path(os.environ["LOCALAPPDATA"]) / "PhoneBoxDesk" / ".private"
+           if os.name == "nt" else HERE / ".private")
 PORT = 18765
 USB = "127.0.0.1"
 
@@ -25,7 +27,7 @@ def prepare(lan=None):
     from cryptography.hazmat.primitives import hashes, serialization
     from cryptography.hazmat.primitives.asymmetric import ec
     from cryptography.x509.oid import NameOID
-    PRIVATE.mkdir(mode=0o700, exist_ok=True)
+    PRIVATE.mkdir(mode=0o700, parents=True, exist_ok=True)
     pem, keyfile = PRIVATE/"cert.pem", PRIVATE/"key.pem"
     if lan and (not ip_address(lan).is_private or ip_address(lan).is_unspecified or ip_address(lan).is_loopback):
         raise ValueError("仅可选择本机局域网地址")
@@ -38,7 +40,11 @@ def prepare(lan=None):
         names = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
         if ips.issubset(names.get_values_for_type(x509.IPAddress)) and cert.not_valid_after_utc > now + timedelta(days=1):
             return
-    key = ec.generate_private_key(ec.SECP256R1())
+    # 无线主机更换网络地址后，重新签发带新地址的证书并保留已配对的公钥身份。
+    if os.name=="nt" and keyfile.exists():
+        key = serialization.load_pem_private_key(keyfile.read_bytes(),password=None)
+    else:
+        key = ec.generate_private_key(ec.SECP256R1())
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "PhoneBox Desk")])
     cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name)
             .public_key(key.public_key()).serial_number(x509.random_serial_number())
@@ -46,9 +52,10 @@ def prepare(lan=None):
             .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ip) for ip in ips]),False)
             .add_extension(x509.BasicConstraints(ca=False,path_length=None),True)
             .sign(key,hashes.SHA256()))
-    keyfile.write_bytes(key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,
-                                          serialization.NoEncryption()))
-    keyfile.chmod(0o600)
+    if os.name!="nt" or not keyfile.exists():
+        keyfile.write_bytes(key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,
+                                              serialization.NoEncryption()))
+        keyfile.chmod(0o600)
     pem.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
 
 
@@ -56,7 +63,8 @@ def access_key():
     file = PRIVATE/"access"
     if not file.exists():
         with file.open("x") as f:
-            os.fchmod(f.fileno(), 0o600)
+            if os.name != "nt":
+                os.fchmod(f.fileno(), 0o600)
             f.write(secrets.token_urlsafe(32))
     token = file.read_text().strip()
     if len(token)<40:
@@ -212,14 +220,21 @@ class Handler(BaseHTTPRequestHandler):
             pass  # 手机切网或退出，后续请求可继续使用已校验文件。
 
 
-class Server(ThreadingHTTPServer):
-    def __init__(self, ip, feed, port=PORT):
+class LocalHTTPServer(ThreadingHTTPServer):
+    # 全部监听地址均为数字地址，无需等待反向域名解析。
+    def server_bind(self):
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
+class Server(LocalHTTPServer):
+    def __init__(self, ip, feed, port=PORT, handler=Handler):
         self.route = "usb" if ip == USB else "wifi"
         self.feed = feed
         self.tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         self.tls.minimum_version = ssl.TLSVersion.TLSv1_2
         self.tls.load_cert_chain(PRIVATE/"cert.pem",PRIVATE/"key.pem")
-        super().__init__((ip,port),Handler)
+        super().__init__((ip,port),handler)
 
     def get_request(self):
         conn, addr = super().get_request()

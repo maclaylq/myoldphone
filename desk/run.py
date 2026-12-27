@@ -1,44 +1,19 @@
 """前台运行的个人工作屏。默认仅本机监听，按需部署和启用无线。"""
 import argparse
 import contextlib
-import hashlib
 import os
 import signal
 import subprocess
 import time
-from build import APK, OUT, build
+from build import APK, build
+from pairing import adb, install, start_pairing
 from desktop import BrowserServer
-from host import Feed, PORT, PRIVATE, Server, USB, access_key, prepare
+from host import Feed, PRIVATE, Server, USB, access_key, prepare
 from sources import Sources
-
-APP = 'local.malin.phonebox.desk'
-
-
-def adb(*params, **args):
-    return subprocess.run(['adb','-d',*params], text=True,check=True, capture_output=True,
-                           timeout=120, **args).stdout.strip()
-
-
-def install():
-    model = adb("shell","getprop","ro.product.model")
-    print("已连接",model,flush=True)
-    if int(adb("shell","getprop","ro.build.version.sdk")) < 26:
-        raise RuntimeError("测试版需要 Android 8 或以上")
-    port = f"tcp:{PORT}"
-    existing = [x.split()[-2:] for x in adb('reverse','--list').splitlines() if x.strip()]
-    if any(x[0]==port and x[1]!=port for x in existing):
-        raise RuntimeError("设备端口正在使用，未替换")
-    # 不卸载、不改权限。已有同名包必须由当前测试签名签署才能更新。
-    if 'Success' not in adb('install','-r',str(APK)):
-        raise RuntimeError("安装未完成，请检查设备")
-    if [port,port] not in existing:
-        adb('reverse','--no-rebind',port,port)
 
 
 def start_app(feed):
-    setup = feed.arm()
-    command = f"am start -n {APP}/.Desk --es setup {setup}\n"
-    adb("shell","sh",input=command)
+    start_pairing(feed)
     for _ in range(25):
         time.sleep(1)
         if any(feed.requests.values()):
@@ -61,11 +36,10 @@ def run():
     if not (args.install or args.build) and not (PRIVATE/'cert.pem').exists():
         parser.error("需要先使用 --install 配对")
     if args.install or args.build:
-        prepare(lan)
         build()
-        (OUT/'certificate.sha256').write_text(hashlib.sha256((PRIVATE/'cert.pem').read_bytes()).hexdigest())
         if args.build:
             return
+        prepare(lan)
     elif lan:
         import ipaddress
         from cryptography import x509
@@ -78,7 +52,7 @@ def run():
     with contextlib.ExitStack() as stack:
         servers = [stack.enter_context(Server(ip,feed)) for ip in [USB,lan] if ip]
         if args.install:
-            install()
+            install(APK)
         for server in servers:
             server.start()
             stack.callback(server.shutdown)

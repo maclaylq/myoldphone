@@ -1,7 +1,9 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.malin.phonebox.desk" android:versionCode="8" android:versionName="0.8">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.malin.phonebox.desk" android:versionCode="10" android:versionName="0.9.1">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
   <uses-permission android:name="android.permission.INTERNET"/>
   <application android:label="工作屏" android:allowBackup="false" android:usesCleartextTraffic="false" android:networkSecurityConfig="@xml/network" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" android:icon="@drawable/icon">
+    <activity android:name=".Pair" android:exported="true" android:permission="android.permission.DUMP"
+      android:excludeFromRecents="true" android:theme="@android:style/Theme.NoDisplay"/>
     <activity android:name=".Desk" android:exported="true" android:launchMode="singleTask" android:screenOrientation="fullSensor" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
